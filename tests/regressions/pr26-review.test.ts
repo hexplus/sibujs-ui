@@ -1,3 +1,4 @@
+import { renderToString } from "sibujs/ssr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	Carousel,
@@ -8,6 +9,7 @@ import {
 import { ChartTooltipContent } from "../../src/components/chart";
 import {
 	Combobox,
+	ComboboxChip,
 	ComboboxChips,
 	ComboboxChipsInput,
 	ComboboxContent,
@@ -17,9 +19,10 @@ import {
 } from "../../src/components/combobox";
 
 // Review findings on the fix/review-bugs branch: a disabled Combobox still
-// took typing, chart tooltip labels dropped numbers and could come from a
-// hidden series, and the carousel's buttons went stale when slides changed
-// and stepped onto the same slide on rapid clicks.
+// took typing and was enabled in synchronous server markup, chart tooltip
+// labels dropped numbers and could come from a hidden series, a series named
+// 0 skipped `formatter`, and the carousel's buttons went stale when slides
+// changed and stepped onto the same slide on rapid clicks.
 
 const settle = async () => {
 	for (let i = 0; i < 6; i++) await Promise.resolve();
@@ -41,6 +44,9 @@ afterEach(() => {
 	vi.useRealTimers();
 	document.body.replaceChildren();
 });
+
+/** A `disabled` attribute in serialized markup. */
+const DISABLED_ATTR = /\sdisabled(?:=""|(?=[\s/>]))/;
 
 const fruitItems = () => [
 	ComboboxItem({ value: "a" }, "Apple"),
@@ -82,6 +88,33 @@ describe("disabled Combobox input", () => {
 		const input = q<HTMLInputElement>(root, "[data-slot=combobox-chip-input]");
 		expect(input.disabled).toBe(true);
 	});
+
+	it("is disabled in a synchronous server render, before any deferred setup", () => {
+		const html = renderToString(
+			Combobox({ disabled: true, multiple: true, defaultValue: ["a"] }, [
+				ComboboxInput(),
+				ComboboxChips([ComboboxChip({ value: "a" }, "Apple"), ComboboxChipsInput()]),
+				ComboboxContent([ComboboxList(fruitItems())]),
+			]),
+		);
+		// The attribute, not a `disabled:` class variant.
+		const tag = (slot: string) =>
+			html.match(new RegExp(`<[a-z]+[^>]*data-slot="${slot}"[^>]*>`))?.[0] ?? "";
+		expect(tag("combobox-input")).toMatch(DISABLED_ATTR);
+		expect(tag("combobox-input")).toContain('aria-disabled="true"');
+		expect(tag("combobox-chip-input")).toMatch(DISABLED_ATTR);
+		expect(tag("combobox-chip-remove")).toMatch(DISABLED_ATTR);
+		// ComboboxInput's chevron button.
+		const chevron = html.match(/<button[^>]*>(?:(?!<\/button>).)*combobox-trigger-icon/s)?.[0] ?? "";
+		expect(chevron.match(/<button[^>]*>/)?.[0]).toMatch(DISABLED_ATTR);
+	});
+
+	it("does not disable the controls of an enabled Combobox", () => {
+		const html = renderToString(
+			Combobox([ComboboxInput(), ComboboxContent([ComboboxList(fruitItems())])]),
+		);
+		expect(html).not.toMatch(DISABLED_ATTR);
+	});
 });
 
 // ── ChartTooltipContent ──────────────────────────────────────────────────────
@@ -122,6 +155,29 @@ describe("ChartTooltipContent label row", () => {
 			config,
 		});
 		expect(labelText(el)).toBeNull();
+	});
+});
+
+describe("ChartTooltipContent formatter", () => {
+	for (const name of [0, ""]) {
+		it(`runs for a series named ${JSON.stringify(name)}`, () => {
+			const el = ChartTooltipContent({
+				payload: [{ name, dataKey: "v", value: 5 }],
+				formatter: (value, n) => `custom:${String(n)}=${String(value)}`,
+			});
+			expect(el.textContent).toContain(`custom:${name}=5`);
+		});
+	}
+
+	it("shows a series named 0 and reads its config under \"0\"", () => {
+		const el = ChartTooltipContent({
+			payload: [{ name: 0, value: 5 }],
+			config: { "0": { label: "First" } },
+			hideLabel: true,
+		});
+		expect(el.textContent).toContain("First");
+		const bare = ChartTooltipContent({ payload: [{ name: 0, value: 5 }], hideLabel: true });
+		expect(bare.querySelector(".text-muted-foreground")?.textContent).toBe("0");
 	});
 });
 

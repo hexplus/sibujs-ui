@@ -26,7 +26,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Combobox: `disabled` also blocks selecting from an open list, typing, the
   clear button and chip removal; the input (or chips input) is natively
   disabled, shown through `data-disabled`, `aria-disabled` and disabled
-  buttons.
+  buttons, already in the markup of a synchronous server render.
 - Combobox: with `showClear`, the clear button appears only while there is a
   value, and the chevron comes back once the value is cleared.
 - Combobox: the label shown in the input and in `ComboboxValue` is the item's
@@ -37,7 +37,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   `hideLabel`, `hideIndicator`, `indicator`, `nameKey` and `labelKey` take
   effect and are no longer written as HTML attributes. A numeric `label`
   (`2027`, `0`) is shown, and the label row follows the first visible series,
-  never a hidden (`type: "none"`) one. New `ChartTooltipItem` type.
+  never a hidden (`type: "none"`) one. A series named `0` (or `""`) still
+  goes through `formatter`, and `0` is shown and keys its config entry. New
+  `ChartTooltipItem` type.
 - Carousel: native scrolling with snap points, so touch and trackpad swipes
   work; the prev/next disabled state follows the real scroll position and is
   rechecked when slides are added or removed; rapid prev/next clicks advance

@@ -163,6 +163,15 @@ function payloadConfig(
 	return configKey in config ? config[configKey] : config[key];
 }
 
+/**
+ * The first of `keys` that names something: a series name or data key may be
+ * `0`, so only `undefined`, `null` and `""` are skipped.
+ */
+function firstKey(...keys: (string | number | undefined)[]): string {
+	for (const k of keys) if (k != null && k !== "") return `${k}`;
+	return "value";
+}
+
 export function ChartTooltipContent(
 	first?: ChartTooltipContentProps | NodeChildren,
 	second?: NodeChildren,
@@ -213,7 +222,7 @@ export function ChartTooltipContent(
 		// The first visible series names the row; a hidden one never does.
 		if (hideLabel || !items.length) return null;
 		const [item] = items;
-		const key = `${labelKey || item.dataKey || item.name || "value"}`;
+		const key = firstKey(labelKey, item.dataKey, item.name);
 		const itemConfig = payloadConfig(config, item, key);
 		// A numeric label (a year, or 0) is as valid as a string one.
 		const value =
@@ -244,14 +253,14 @@ export function ChartTooltipContent(
 			"flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
 			indicator === "dot" && "items-center",
 		);
-		if (formatter && item.value !== undefined && item.name) {
+		if (formatter && item.value !== undefined && item.name != null) {
 			return div(
 				{ "data-slot": "chart-tooltip-item", class: rowClass },
 				formatter(item.value, item.name, item, index, item.payload),
 			) as Node;
 		}
 
-		const key = `${nameKey || item.name || item.dataKey || "value"}`;
+		const key = firstKey(nameKey, item.name, item.dataKey);
 		const itemConfig = payloadConfig(config, item, key);
 		const parts: Node[] = [];
 
@@ -282,7 +291,7 @@ export function ChartTooltipContent(
 			...(nested ? [nested] : []),
 			span(
 				{ class: "text-muted-foreground" },
-				String(itemConfig?.label || item.name || ""),
+				String(itemConfig?.label || (item.name ?? "")),
 			) as Node,
 		]) as Node;
 		const value = item.value;

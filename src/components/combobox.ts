@@ -57,6 +57,29 @@ export interface ComboboxProps extends BaseProps {
 	disabled?: boolean;
 }
 
+/** The controls of a Combobox a root `disabled` disables. */
+const COMBOBOX_CONTROLS =
+	"[data-slot=combobox-input], [data-slot=combobox-chip-input], [data-slot=combobox-trigger], [data-slot=combobox-trigger-icon], [data-slot=combobox-clear], [data-slot=combobox-chip-remove]";
+
+/**
+ * Disable the inputs and buttons already inside `root` (not those of a nested
+ * Combobox). ComboboxInput's chevron button is found through its icon.
+ */
+function disableOwnControls(root: HTMLElement): void {
+	for (const node of Array.from(root.querySelectorAll(COMBOBOX_CONTROLS))) {
+		const control = node.matches("[data-slot=combobox-trigger-icon]")
+			? node.closest("button")
+			: node;
+		if (
+			!control ||
+			control.parentElement?.closest("[data-slot=combobox]") !== root
+		)
+			continue;
+		control.setAttribute("disabled", "");
+		if (control.matches("input")) control.setAttribute("aria-disabled", "true");
+	}
+}
+
 export function Combobox(
 	first?: ComboboxProps | NodeChildren,
 	second?: NodeChildren,
@@ -100,6 +123,11 @@ export function Combobox(
 		nodes,
 		...rest,
 	}) as HTMLElement;
+
+	// Disabled while the tree is still being built, not only in the deferred
+	// setup of each part: a synchronous server render serializes before that
+	// microtask runs.
+	if (disabled) disableOwnControls(el);
 
 	// The controlled-prop subscriptions die with this element.
 	nodeOwner(el).add(stopControlled);
