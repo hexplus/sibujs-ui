@@ -197,7 +197,10 @@ export function Combobox(
 	const getItemLabel = (value: string): string => {
 		const item = itemLabels.label(value);
 		if (!item) return value;
-		return explicitLabels.get(item) || itemText(item) || value;
+		// An explicit label wins even when empty: `label: ""` shows nothing.
+		const explicit = explicitLabels.get(item);
+		if (explicit !== undefined) return explicit;
+		return itemText(item) || value;
 	};
 
 	const clearCb = () => {
@@ -304,7 +307,7 @@ export function Combobox(
 			ignore: Node,
 			label?: string,
 		) => {
-			if (label) explicitLabels.set(item, label);
+			if (label !== undefined) explicitLabels.set(item, label);
 			else explicitLabels.delete(item);
 			return itemLabels.register(value, item, ignore);
 		},

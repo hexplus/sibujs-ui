@@ -30,8 +30,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Combobox: with `showClear`, the clear button appears only while there is a
   value, and the chevron comes back once the value is cleared.
 - Combobox: the label shown in the input and in `ComboboxValue` is the item's
-  new `label` prop, or else its first text part, so extra item content no
-  longer leaks into the input.
+  new `label` prop (an empty one included), or else its first text part, so
+  extra item content no longer leaks into the input.
 - ChartTooltipContent: new `payload`, `label`, `labelFormatter`, `labelClass`,
   `formatter`, `color` and `config` props render rows as shadcn does, so
   `hideLabel`, `hideIndicator`, `indicator`, `nameKey` and `labelKey` take

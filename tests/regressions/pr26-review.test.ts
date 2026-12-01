@@ -21,8 +21,9 @@ import {
 // Review findings on the fix/review-bugs branch: a disabled Combobox still
 // took typing and was enabled in synchronous server markup, chart tooltip
 // labels dropped numbers and could come from a hidden series, a series named
-// 0 skipped `formatter`, and the carousel's buttons went stale when slides
-// changed and stepped onto the same slide on rapid clicks.
+// 0 skipped `formatter`, an item's empty `label` was ignored, and the
+// carousel's buttons went stale when slides changed and stepped onto the same
+// slide on rapid clicks.
 
 const settle = async () => {
 	for (let i = 0; i < 6; i++) await Promise.resolve();
@@ -114,6 +115,36 @@ describe("disabled Combobox input", () => {
 			Combobox([ComboboxInput(), ComboboxContent([ComboboxList(fruitItems())])]),
 		);
 		expect(html).not.toMatch(DISABLED_ATTR);
+	});
+});
+
+describe("ComboboxItem label", () => {
+	it("an explicit empty label is used, not the item's text", async () => {
+		const root = mount(
+			Combobox({ defaultValue: "a" }, [
+				ComboboxInput(),
+				ComboboxContent([
+					ComboboxList([
+						ComboboxItem({ value: "a", label: "" }, "Apple"),
+						ComboboxItem({ value: "b" }, "Banana"),
+					]),
+				]),
+			]),
+		);
+		await settle();
+		const input = q<HTMLInputElement>(root, "[data-slot=combobox-input]");
+		expect(input.value).toBe("");
+	});
+
+	it("without a label the item's text is used", async () => {
+		const root = mount(
+			Combobox({ defaultValue: "b" }, [
+				ComboboxInput(),
+				ComboboxContent([ComboboxList(fruitItems())]),
+			]),
+		);
+		await settle();
+		expect(q<HTMLInputElement>(root, "[data-slot=combobox-input]").value).toBe("Banana");
 	});
 });
 
