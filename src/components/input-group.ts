@@ -79,10 +79,14 @@ export function InputGroupAddon(
 		on: {
 			...on,
 			click: (ev: Event) => {
-				if ((ev.target as HTMLElement).closest("button")) return;
-				(ev.currentTarget as HTMLElement).parentElement
-					?.querySelector("input")
-					?.focus();
+				// A click on the addon's own text focuses the input; a click on a
+				// button inside it is left to the button. The caller's handler
+				// runs either way.
+				if (!(ev.target as HTMLElement).closest("button")) {
+					(ev.currentTarget as HTMLElement).parentElement
+						?.querySelector("input")
+						?.focus();
+				}
 				(on as Record<string, (ev: Event) => void>)?.click?.(ev);
 			},
 		},

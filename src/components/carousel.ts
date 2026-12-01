@@ -14,11 +14,25 @@ import {
 export interface CarouselProps extends BaseProps {
 	orientation?: "horizontal" | "vertical";
 	opts?: {
+		/**
+		 * Where a slide comes to rest in the viewport: its start, its center or
+		 * its end. Defaults to `"start"`.
+		 */
 		align?: "start" | "center" | "end";
+		/**
+		 * Wrap around: next on the last slide goes back to the first, previous
+		 * on the first goes to the last, and neither button is ever disabled.
+		 */
 		loop?: boolean;
 	};
 }
 
+/**
+ * The carousel scrolls natively: CarouselContent is a scroll container with
+ * scroll snapping, so touch, trackpad and wheel scrolling work, and the
+ * previous/next buttons and arrow keys scroll it to the neighbouring slide.
+ * The buttons' disabled state follows the real scroll position.
+ */
 export function Carousel(
 	first?: CarouselProps | NodeChildren,
 	second?: NodeChildren,
@@ -31,6 +45,10 @@ export function Carousel(
 		nodes,
 		...rest
 	} = props;
+
+	const align = opts?.align ?? "start";
+	const loop = !!opts?.loop;
+	const isVertical = orientation === "vertical";
 
 	const [canScrollPrev, setCanScrollPrev] = signal(false);
 	const [canScrollNext, setCanScrollNext] = signal(true);
@@ -45,75 +63,110 @@ export function Carousel(
 		...rest,
 	}) as HTMLElement;
 
-	function getContentEl(): HTMLElement | null {
-		return el.querySelector(
-			"[data-slot=carousel-content]",
-		) as HTMLElement | null;
-	}
+	/** This carousel's own descendants matching `sel` (not a nested one's). */
+	const own = (sel: string): HTMLElement[] =>
+		Array.from(el.querySelectorAll<HTMLElement>(sel)).filter(
+			(n) => n.parentElement?.closest("[data-slot=carousel]") === el,
+		);
+
+	/** The scroll container. */
+	const getViewport = (): HTMLElement | null =>
+		own("[data-slot=carousel-content]")[0] ?? null;
+
+	const scrollPos = (vp: HTMLElement) =>
+		isVertical ? vp.scrollTop : vp.scrollLeft;
+
+	const maxScroll = (vp: HTMLElement) =>
+		Math.max(
+			0,
+			isVertical
+				? vp.scrollHeight - vp.clientHeight
+				: vp.scrollWidth - vp.clientWidth,
+		);
+
+	/** The leading padding of an item: the gap, not part of the slide. */
+	const leadingPadding = (item: HTMLElement): number => {
+		if (typeof getComputedStyle !== "function") return 0;
+		const style = getComputedStyle(item);
+		return (
+			Number.parseFloat(isVertical ? style.paddingTop : style.paddingLeft) || 0
+		);
+	};
+
+	/**
+	 * The scroll position at which each slide rests, per `align`, clamped to
+	 * the scrollable range and deduplicated, in ascending order.
+	 */
+	const snapPositions = (vp: HTMLElement): number[] => {
+		const vr = vp.getBoundingClientRect();
+		const view = isVertical ? vp.clientHeight : vp.clientWidth;
+		const max = maxScroll(vp);
+		const pos = scrollPos(vp);
+		const out: number[] = [];
+		for (const item of own("[data-slot=carousel-item]")) {
+			const ir = item.getBoundingClientRect();
+			const pad = leadingPadding(item);
+			const start =
+				(isVertical ? ir.top - vr.top : ir.left - vr.left) + pos + pad;
+			const size = (isVertical ? ir.height : ir.width) - pad;
+			let target = start;
+			if (align === "center") target = start + size / 2 - view / 2;
+			else if (align === "end") target = start + size - view;
+			target = Math.min(max, Math.max(0, Math.round(target)));
+			if (!out.some((p) => Math.abs(p - target) <= 1)) out.push(target);
+		}
+		return out.sort((a, b) => a - b);
+	};
 
 	function updateScrollState() {
-		const content = getContentEl();
-		if (!content) return;
-
-		const isVertical = orientation === "vertical";
-		if (isVertical) {
-			setCanScrollPrev(content.scrollTop > 0);
-			setCanScrollNext(
-				content.scrollTop + content.clientHeight < content.scrollHeight - 1,
-			);
-		} else {
-			setCanScrollPrev(content.scrollLeft > 0);
-			setCanScrollNext(
-				content.scrollLeft + content.clientWidth < content.scrollWidth - 1,
-			);
-		}
+		const vp = getViewport();
+		if (!vp) return;
+		const pos = scrollPos(vp);
+		const max = maxScroll(vp);
+		const wraps = loop && max > 1;
+		setCanScrollPrev(wraps || pos > 1);
+		setCanScrollNext(wraps || pos < max - 1);
 	}
+
+	const scrollToPos = (vp: HTMLElement, target: number) => {
+		if (typeof vp.scrollTo === "function") {
+			vp.scrollTo({
+				[isVertical ? "top" : "left"]: target,
+				behavior: "smooth",
+			});
+		} else if (isVertical) {
+			vp.scrollTop = target;
+		} else {
+			vp.scrollLeft = target;
+		}
+	};
+
+	const scrollBySlide = (dir: 1 | -1) => {
+		const vp = getViewport();
+		if (!vp) return;
+		const positions = snapPositions(vp);
+		if (positions.length === 0) return;
+		const pos = scrollPos(vp);
+		let target =
+			dir > 0
+				? positions.find((p) => p > pos + 1)
+				: [...positions].reverse().find((p) => p < pos - 1);
+		if (target === undefined) {
+			if (!loop) return;
+			target = dir > 0 ? positions[0] : positions[positions.length - 1];
+		}
+		scrollToPos(vp, target);
+	};
 
 	(el as ElementWithContext).__carousel = {
 		orientation,
 		opts,
+		align,
+		loop,
 		canScrollPrev,
 		canScrollNext,
-		scrollPrev: () => {
-			const content = getContentEl();
-			if (!content) return;
-			const isVertical = orientation === "vertical";
-			const itemEl = content.querySelector(
-				"[data-slot=carousel-item]",
-			) as HTMLElement | null;
-			const scrollAmount = itemEl
-				? isVertical
-					? itemEl.offsetHeight
-					: itemEl.offsetWidth
-				: isVertical
-					? content.clientHeight
-					: content.clientWidth;
-			content.scrollBy({
-				[isVertical ? "top" : "left"]: -scrollAmount,
-				behavior: "smooth",
-			});
-			setTimeout(updateScrollState, 350);
-		},
-		scrollNext: () => {
-			const content = getContentEl();
-			if (!content) return;
-			const isVertical = orientation === "vertical";
-			const itemEl = content.querySelector(
-				"[data-slot=carousel-item]",
-			) as HTMLElement | null;
-			const scrollAmount = itemEl
-				? isVertical
-					? itemEl.offsetHeight
-					: itemEl.offsetWidth
-				: isVertical
-					? content.clientHeight
-					: content.clientWidth;
-			content.scrollBy({
-				[isVertical ? "top" : "left"]: scrollAmount,
-				behavior: "smooth",
-			});
-			setTimeout(updateScrollState, 350);
-		},
+		scrollPrev: () => scrollBySlide(-1),
+		scrollNext: () => scrollBySlide(1),
 		updateScrollState,
 	};
 
@@ -140,6 +193,11 @@ export function Carousel(
 
 // ── CarouselContent ──────────────────────────────────────────────────────────
 
+/**
+ * The scroll container (`data-slot="carousel-content"`, scrolled natively
+ * with scroll snapping and a hidden scrollbar) around the flex track the
+ * items sit in. `class` goes to the track.
+ */
 export function CarouselContent(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -147,43 +205,48 @@ export function CarouselContent(
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { class: className, nodes, ...rest } = props;
 
-	const outerWrapper = div({
-		class: "overflow-hidden",
+	const viewport = div({
+		class:
+			"[scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-none",
 		"data-slot": "carousel-content",
 	}) as HTMLElement;
 
 	const content = div({
 		class: cnReactive("flex", className),
-		style: {
-			scrollSnapType: "x mandatory",
-		} as Record<string, string>,
 		nodes,
 		...rest,
 	}) as HTMLElement;
 
-	outerWrapper.appendChild(content);
+	viewport.appendChild(content);
 
-	// Update orientation-based styles and listen for scroll
-	deferOwned(outerWrapper, () => {
-		const carouselEl = outerWrapper.closest("[data-slot=carousel]");
-		if (carouselEl) {
-			const ctx = (carouselEl as ElementWithContext).__carousel;
-			const isVertical = ctx?.orientation === "vertical";
-			if (isVertical) {
-				content.classList.add("-mt-4", "flex-col");
-				content.style.scrollSnapType = "y mandatory";
-			} else {
-				content.classList.add("-ml-4");
-			}
-			content.addEventListener("scroll", () => ctx?.updateScrollState?.(), {
-				passive: true,
-			});
-			// Initial state check
-			setTimeout(() => ctx?.updateScrollState?.(), 100);
+	// Orientation-based styles, and the scroll state follows real scrolling.
+	deferOwned(viewport, (owner) => {
+		const carouselEl = viewport.closest("[data-slot=carousel]");
+		if (!carouselEl) return;
+		const ctx = (carouselEl as ElementWithContext).__carousel;
+		const isVertical = ctx?.orientation === "vertical";
+		if (isVertical) {
+			viewport.classList.add("overflow-y-auto", "overscroll-y-contain");
+			viewport.style.scrollSnapType = "y mandatory";
+			content.classList.add("-mt-4", "flex-col");
+		} else {
+			viewport.classList.add("overflow-x-auto", "overscroll-x-contain");
+			viewport.style.scrollSnapType = "x mandatory";
+			content.classList.add("-ml-4");
 		}
+		const update = () => ctx?.updateScrollState?.();
+		owner.listen(viewport, "scroll", update, { passive: true });
+		if (typeof ResizeObserver === "function") {
+			const ro = new ResizeObserver(update);
+			ro.observe(viewport);
+			owner.observer(ro);
+		}
+		update();
+		// Once layout has settled (images, fonts), check again.
+		owner.raf(update);
 	});
 
-	return outerWrapper as HTMLElement;
+	return viewport as HTMLElement;
 }
 
 // ── CarouselItem ─────────────────────────────────────────────────────────────
@@ -204,14 +267,28 @@ export function CarouselItem(
 		...rest,
 	}) as HTMLElement;
 
-	// Add orientation-based padding
-	deferOwned(el, () => {
+	// Orientation-based padding (the gap between slides) and snap alignment.
+	deferOwned(el, (owner) => {
 		const carouselEl = el.closest("[data-slot=carousel]");
-		if (carouselEl) {
-			const ctx = (carouselEl as ElementWithContext).__carousel;
-			const isVertical = ctx?.orientation === "vertical";
-			el.classList.add(isVertical ? "pt-4" : "pl-4");
-		}
+		if (!carouselEl) return;
+		const ctx = (carouselEl as ElementWithContext).__carousel;
+		const isVertical = ctx?.orientation === "vertical";
+		el.classList.add(isVertical ? "pt-4" : "pl-4");
+		el.style.scrollSnapAlign = ctx?.align ?? "start";
+		// The leading padding is the gap to the previous slide, which the
+		// track's negative margin offsets. A negative scroll margin of the same
+		// size takes it out of the snap area, so a slide snaps by its content.
+		owner.raf(() => {
+			if (typeof getComputedStyle !== "function") return;
+			const style = getComputedStyle(el);
+			const pad =
+				Number.parseFloat(isVertical ? style.paddingTop : style.paddingLeft) ||
+				0;
+			if (pad) {
+				if (isVertical) el.style.scrollMarginTop = `${-pad}px`;
+				else el.style.scrollMarginLeft = `${-pad}px`;
+			}
+		});
 	});
 
 	return el;

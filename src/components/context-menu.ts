@@ -472,6 +472,7 @@ export function ContextMenuSub(
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { nodes, ...rest } = props;
 	const [isOpen, setIsOpen] = signal(false);
+	let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const el = div({
 		"data-slot": "context-menu-sub",
@@ -480,11 +481,38 @@ export function ContextMenuSub(
 		...rest,
 	}) as HTMLElement;
 
+	const cancelClose = () => {
+		if (closeTimer) {
+			clearTimeout(closeTimer);
+			closeTimer = undefined;
+		}
+	};
+
 	(el as ElementWithContext).__contextSub = {
 		isOpen,
-		open: () => setIsOpen(true),
-		close: () => setIsOpen(false),
+		open: () => {
+			cancelClose();
+			setIsOpen(true);
+		},
+		/**
+		 * Close after a short delay, so the pointer can travel from the
+		 * trigger into the sub-content; entering either cancels it.
+		 */
+		close: () => {
+			cancelClose();
+			closeTimer = setTimeout(() => {
+				closeTimer = undefined;
+				setIsOpen(false);
+			}, 100);
+		},
+		closeImmediate: () => {
+			cancelClose();
+			setIsOpen(false);
+		},
+		cancelClose,
 	};
+
+	nodeOwner(el).add(cancelClose);
 
 	return el as HTMLElement;
 }
@@ -557,6 +585,10 @@ export function ContextMenuSubContent(
 		if (subEl) {
 			const ctx = (subEl as ElementWithContext).__contextSub;
 			if (ctx) {
+				// The pointer reaching the sub-content keeps the sub-menu open;
+				// leaving it closes the sub-menu after the same delay.
+				content.addEventListener("mouseenter", () => ctx.cancelClose());
+				content.addEventListener("mouseleave", () => ctx.close());
 				ownedEffect(
 					content,
 					() => {

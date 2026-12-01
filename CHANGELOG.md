@@ -6,6 +6,89 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Upgrade notes
+
+- No API removals; new optional props only (Combobox item `label`,
+  ChartTooltipContent data props, CommandDialog `defaultOpen`). Behavior
+  changes worth knowing:
+  - Carousel scrolls natively on `[data-slot=carousel-content]` with scroll
+    snapping, instead of translating an inner track.
+  - With `showClear`, the Combobox clear button exists only while there is a
+    value.
+  - ToggleGroupItem is styled when created: no extra animation frame.
+- The registry's `icons` item now depends on `sibujs` (its icons write
+  attributes through the framework).
+
+### Fixed: components A to I
+
+- Combobox: `disabled` also blocks selecting from an open list, the clear
+  button and chip removal, shown through `data-disabled`, `aria-disabled` and
+  disabled buttons.
+- Combobox: with `showClear`, the clear button appears only while there is a
+  value, and the chevron comes back once the value is cleared.
+- Combobox: the label shown in the input and in `ComboboxValue` is the item's
+  new `label` prop, or else its first text part, so extra item content no
+  longer leaks into the input.
+- ChartTooltipContent: new `payload`, `label`, `labelFormatter`, `labelClass`,
+  `formatter`, `color` and `config` props render rows as shadcn does, so
+  `hideLabel`, `hideIndicator`, `indicator`, `nameKey` and `labelKey` take
+  effect and are no longer written as HTML attributes. New `ChartTooltipItem`
+  type.
+- Carousel: native scrolling with snap points, so touch and trackpad swipes
+  work; the prev/next disabled state follows the real scroll position;
+  `opts.align` and `opts.loop` take effect.
+- ContextMenu: a sub-menu stays open while the pointer moves from its trigger
+  into it.
+- DropdownMenu: pressing an item in a sub-menu no longer closes the whole menu
+  before the item is selected.
+- Drawer: a getter `class` on DrawerContent stays reactive, and DrawerClose
+  works anywhere inside the Drawer.
+- CommandDialog: `defaultOpen` is supported and no longer ends up as an
+  attribute on the inner Command.
+- Item: items inside an ItemGroup get `role="listitem"`.
+- InputGroupAddon: your `click` handler runs even when the click lands on a
+  button inside the addon.
+- `BadgeVariant` is exported from the package entry.
+
+### Fixed: components K to Z and icons
+
+- Icons apply every other SVG attribute (`stroke-width`, `color`, `style`,
+  `id`, `data-*`, ...) and `on` listeners; getters stay reactive and `on*`
+  handler attributes are refused. An icon with `aria-label` is announced as an
+  image and is no longer hidden.
+- PopoverContent and HoverCardContent: `align` no longer overrides
+  `side: "left" | "right"`; `side` picks the edge and `align` positions along
+  it.
+- Menubar: full keyboard support (Enter/Space, arrow keys, Home/End, Escape,
+  sub-menus); MenubarSubTrigger and MenubarItem forward all `on` handlers.
+- SidebarProvider treats a 768px-wide viewport as desktop, matching the `md`
+  breakpoint.
+- Select: `disabled` disables the trigger button.
+- TooltipProvider: `delayDuration` sets the default open delay for tooltips
+  inside it and is no longer written to the DOM.
+- Toasts: one auto-dismiss timer per toast, cleared on dismiss; existing toasts
+  are no longer rebuilt or re-animated when another is added or removed.
+- ScrollArea: a dragged thumb stays under the pointer, and a track click
+  centers the thumb on the pointer.
+- Resizable: a double-click reset fires `onCollapse` / `onExpand` when it
+  changes a panel's collapsed state.
+- TableHead, TableCell, Sidebar, HoverCardContent, the menubar items,
+  SelectTrigger, SelectItem and ToggleGroup accept a reactive getter `class`.
+- SheetClose forwards all `on` handlers and closes the Sheet from anywhere
+  inside it.
+- Slider: a disabled slider sets `aria-disabled` and `data-disabled`.
+- ToggleGroupItem gets the group's variant and size when created (no flash, and
+  correct in server markup).
+
+### Fixed: registry
+
+- The `icons` item keeps the helpers and the import its `createSvg` uses and
+  declares `sibujs` as a dependency, so copied icons type-check and run.
+
+---
+
 ## [1.11.0] - 2026-12-01
 
 ### Added: sibujs 5 support

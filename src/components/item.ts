@@ -1,22 +1,42 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { div, type NodeChildren, p } from "sibujs";
+import { deferOwned } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
 import { Separator } from "./separator";
 import { type BaseProps, normalizeArgs } from "./types";
 
+/** Give an Item that sits directly in an ItemGroup the listitem role. */
+function markListItem(item: Element): void {
+	if (
+		item.getAttribute("data-slot") === "item" &&
+		!item.hasAttribute("role") &&
+		item.parentElement?.getAttribute("data-slot") === "item-group"
+	)
+		item.setAttribute("role", "listitem");
+}
+
+/**
+ * A `role="list"` container. Items placed directly in it get
+ * `role="listitem"` (an Item with its own `role` keeps it), so the
+ * accessibility tree is a valid list.
+ */
 export function ItemGroup(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { class: className, nodes, ...rest } = props;
-	return div({
+	const el = div({
 		"data-slot": "item-group",
 		role: "list",
 		class: cnReactive("group/item-group flex flex-col", className),
 		nodes,
 		...rest,
 	}) as HTMLElement;
+	// Items built before the group are its children now; one added later
+	// marks itself once it is inserted (see Item).
+	for (const child of Array.from(el.children)) markListItem(child);
+	return el;
 }
 
 export function ItemSeparator(
@@ -70,7 +90,7 @@ export function Item(
 		nodes,
 		...rest
 	} = props;
-	return div({
+	const el = div({
 		"data-slot": "item",
 		"data-variant": variant,
 		"data-size": size,
@@ -78,6 +98,9 @@ export function Item(
 		nodes,
 		...rest,
 	}) as HTMLElement;
+	// Inside an ItemGroup (a list) an item is a listitem.
+	deferOwned(el, () => markListItem(el));
+	return el;
 }
 
 export const itemMediaVariants = cva(

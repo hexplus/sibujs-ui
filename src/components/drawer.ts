@@ -92,6 +92,10 @@ export function DrawerTrigger(
 	}) as HTMLElement;
 }
 
+/**
+ * Closes the drawer when clicked. Works anywhere inside the Drawer root, in
+ * DrawerContent or outside it.
+ */
 export function DrawerClose(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -108,6 +112,10 @@ export function DrawerClose(
 	el.addEventListener("click", (ev: Event) => {
 		const contentEl = el.closest("[data-slot=drawer-content]");
 		if (contentEl) (contentEl as ElementWithContext).__drawerClose?.();
+		else {
+			const drawerEl = el.closest("[data-slot=drawer]");
+			if (drawerEl) (drawerEl as ElementWithContext).__drawer?.close();
+		}
 		(on as Record<string, (ev: Event) => void>)?.click?.(ev);
 	});
 
@@ -182,14 +190,25 @@ export function DrawerContent(
 		const dir = ctx.direction;
 		content.setAttribute("data-vaul-drawer-direction", dir);
 
-		// Apply full class string with direction-specific classes (same approach as Sheet)
+		// Apply full class string with direction-specific classes. The
+		// direction is only known now, so the class is written here; a getter
+		// `class` stays reactive through the effect.
 		const resolvedClass = cnReactive(
 			"group/drawer-content fixed z-50 flex h-auto flex-col bg-background data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
 			directionClasses[dir] || directionClasses.bottom,
 			className,
 		);
-		content.className =
-			typeof resolvedClass === "function" ? resolvedClass() : resolvedClass;
+		if (typeof resolvedClass === "function") {
+			ownedEffect(
+				container,
+				() => {
+					content.className = resolvedClass();
+				},
+				{ server: true },
+			);
+		} else {
+			content.className = resolvedClass;
+		}
 
 		let closeTimer: ReturnType<typeof setTimeout> | undefined;
 		const escapeLayer = createDismissableLayer(closeFn);

@@ -44,6 +44,7 @@ export function Slider(
 
 	const range = div({
 		"data-slot": "slider-range",
+		"data-disabled": disabled ? "" : undefined,
 		class: cn(
 			"absolute bg-primary",
 			orientation === "horizontal" ? "h-full" : "w-full",
@@ -54,6 +55,7 @@ export function Slider(
 		{
 			"data-slot": "slider-track",
 			"data-orientation": orientation,
+			"data-disabled": disabled ? "" : undefined,
 			class: cn(
 				"relative grow overflow-hidden rounded-full bg-muted",
 				orientation === "horizontal" ? "h-1.5 w-full" : "h-full w-1.5",
@@ -105,6 +107,10 @@ export function Slider(
 			"aria-valuemin": String(min),
 			"aria-valuemax": String(max),
 			"aria-orientation": orientation,
+			// A disabled slider says so to assistive tech (the thumb is the
+			// `role="slider"` element) and to `data-[disabled]` styles.
+			"aria-disabled": disabled ? "true" : undefined,
+			"data-disabled": disabled ? "" : undefined,
 			class:
 				"block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50",
 		}) as HTMLElement;

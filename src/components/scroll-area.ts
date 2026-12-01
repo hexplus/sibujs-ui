@@ -127,6 +127,29 @@ export function ScrollArea(
 		}, scrollHideDelay);
 	}
 
+	/**
+	 * Thumb geometry along one axis. The thumb travels `trackRange` pixels
+	 * (track length minus thumb length) while the content scrolls
+	 * `scrollRange` pixels, so one pixel of thumb movement is
+	 * `scrollRange / trackRange` pixels of scroll. Shared by the thumb
+	 * rendering and the pointer math so a dragged thumb stays under the pointer.
+	 */
+	function geometry(orientation: "vertical" | "horizontal") {
+		const isVert = orientation === "vertical";
+		const viewportSize = isVert ? viewport.clientHeight : viewport.clientWidth;
+		const scrollSize = isVert ? viewport.scrollHeight : viewport.scrollWidth;
+		const trackSize = isVert ? vBar.clientHeight : hBar.clientWidth;
+		const thumbSize =
+			scrollSize > 0
+				? Math.max((viewportSize / scrollSize) * trackSize, 20)
+				: trackSize;
+		return {
+			thumbSize,
+			scrollRange: scrollSize - viewportSize,
+			trackRange: trackSize - thumbSize,
+		};
+	}
+
 	function updateThumbs(): void {
 		const vh = viewport.clientHeight;
 		const sh = viewport.scrollHeight;
@@ -135,14 +158,10 @@ export function ScrollArea(
 
 		// Vertical thumb
 		if (sh > vh) {
-			const trackH = vBar.clientHeight;
-			const ratio = vh / sh;
-			const thumbH = Math.max(ratio * trackH, 20);
-			const scrollRange = sh - vh;
-			const trackRange = trackH - thumbH;
+			const { thumbSize, scrollRange, trackRange } = geometry("vertical");
 			const top =
 				scrollRange > 0 ? (viewport.scrollTop / scrollRange) * trackRange : 0;
-			vThumb.style.height = `${thumbH}px`;
+			vThumb.style.height = `${thumbSize}px`;
 			vThumb.style.top = `${top}px`;
 			vBar.style.display = "";
 		} else {
@@ -151,14 +170,10 @@ export function ScrollArea(
 
 		// Horizontal thumb
 		if (sw > vw) {
-			const trackW = hBar.clientWidth;
-			const ratio = vw / sw;
-			const thumbW = Math.max(ratio * trackW, 20);
-			const scrollRange = sw - vw;
-			const trackRange = trackW - thumbW;
+			const { thumbSize, scrollRange, trackRange } = geometry("horizontal");
 			const left =
 				scrollRange > 0 ? (viewport.scrollLeft / scrollRange) * trackRange : 0;
-			hThumb.style.width = `${thumbW}px`;
+			hThumb.style.width = `${thumbSize}px`;
 			hThumb.style.left = `${left}px`;
 			hBar.style.display = "";
 		} else {
@@ -218,21 +233,24 @@ export function ScrollArea(
 		bar.addEventListener("pointerdown", ((ev: PointerEvent) => {
 			const isVert = orientation === "vertical";
 
-			// If click is on the track (not the thumb), jump to that position
+			// If click is on the track (not the thumb), jump so the thumb is
+			// centred on the pointer; the drag below then continues from there.
 			if (ev.target === bar) {
 				const rect = bar.getBoundingClientRect();
 				const clickPos = isVert
 					? ev.clientY - rect.top
 					: ev.clientX - rect.left;
-				const trackSize = isVert ? rect.height : rect.width;
-				const scrollSize = isVert
-					? viewport.scrollHeight - viewport.clientHeight
-					: viewport.scrollWidth - viewport.clientWidth;
-				const ratio = clickPos / trackSize;
+				const { thumbSize, scrollRange, trackRange } = geometry(orientation);
+				const thumbStart = Math.min(
+					Math.max(clickPos - thumbSize / 2, 0),
+					trackRange,
+				);
+				const target =
+					trackRange > 0 ? (thumbStart / trackRange) * scrollRange : 0;
 				if (isVert) {
-					viewport.scrollTop = ratio * scrollSize;
+					viewport.scrollTop = target;
 				} else {
-					viewport.scrollLeft = ratio * scrollSize;
+					viewport.scrollLeft = target;
 				}
 				updateThumbs();
 			}
@@ -251,13 +269,11 @@ export function ScrollArea(
 			const currentPos = isVert ? ev.clientY : ev.clientX;
 			const delta = currentPos - startPos;
 
-			const viewportSize = isVert
-				? viewport.clientHeight
-				: viewport.clientWidth;
-			const scrollSize = isVert ? viewport.scrollHeight : viewport.scrollWidth;
-			const scrollRange = scrollSize - viewportSize;
-			const trackRange = viewportSize;
-			const scrollDelta = (delta / trackRange) * scrollRange;
+			// Map thumb travel to scroll distance: the thumb moves over
+			// `trackRange` while the content moves over `scrollRange`.
+			const { scrollRange, trackRange } = geometry(orientation);
+			const scrollDelta =
+				trackRange > 0 ? (delta / trackRange) * scrollRange : 0;
 
 			if (isVert) {
 				viewport.scrollTop = startScroll + scrollDelta;

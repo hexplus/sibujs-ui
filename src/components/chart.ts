@@ -1,7 +1,12 @@
-import { createId, div, type NodeChildren } from "sibujs";
-import { inServerRender } from "../lib/lifecycle";
-import { cnReactive } from "../lib/utils";
-import { type BaseProps, normalizeArgs } from "./types";
+import { createId, dispose, div, type NodeChildren, span } from "sibujs";
+import { deferOwned, inServerRender } from "../lib/lifecycle";
+import { cn, cnReactive } from "../lib/utils";
+import {
+	type BaseProps,
+	type ElementWithContext,
+	normalizeArgs,
+	toChildren,
+} from "./types";
 
 /**
  * Chart components provide the styling container for chart libraries.
@@ -56,6 +61,9 @@ export function ChartContainer(
 		childNodes,
 	) as HTMLElement;
 
+	// A ChartTooltipContent rendered inside the container reads its config here.
+	(el as ElementWithContext).__chartConfig = config;
+
 	// A server render never emits the <style> element ChartStyle builds, so
 	// the server markup carries the light colors inline instead; the browser
 	// uses the stylesheet (with its dark-mode rules) once it takes over. The
@@ -72,12 +80,87 @@ export function ChartContainer(
 	return el;
 }
 
+/**
+ * One series entry of a tooltip, in the shape chart libraries hand to their
+ * tooltip renderers: `name`, `dataKey`, `value`, `color`, and the hovered
+ * data row as `payload`.
+ */
+export interface ChartTooltipItem {
+	name?: string | number;
+	dataKey?: string | number;
+	value?: unknown;
+	color?: string;
+	/** `"none"` hides the entry, as chart libraries mark hidden series. */
+	type?: string;
+	/** The data row under the pointer. */
+	payload?: Record<string, unknown>;
+	[key: string]: unknown;
+}
+
 export interface ChartTooltipContentProps extends BaseProps {
+	/**
+	 * The series under the pointer. When given, the tooltip renders a label
+	 * row and one row per entry (indicator, config label, value), followed by
+	 * any children. Without it, the children are the whole tooltip.
+	 */
+	payload?: ChartTooltipItem[];
+	/** The label of the hovered point (an x-axis value, say). */
+	label?: string | number;
+	/** Formats the label row; receives the resolved label and the payload. */
+	labelFormatter?: (
+		label: unknown,
+		payload: ChartTooltipItem[],
+	) => NodeChildren;
+	/** Additional classes for the label row. */
+	labelClass?: string;
+	/** Renders a whole row in place of the indicator, name and value. */
+	formatter?: (
+		value: unknown,
+		name: string | number,
+		item: ChartTooltipItem,
+		index: number,
+		row: Record<string, unknown> | undefined,
+	) => NodeChildren;
+	/** Overrides the indicator color of every row. */
+	color?: string;
+	/**
+	 * Labels per series key. Defaults to the config of the ChartContainer the
+	 * tooltip is rendered in.
+	 */
+	config?: ChartConfig;
+	/** Hide the label row. Applies to a `payload` tooltip. */
 	hideLabel?: boolean;
+	/** Hide the color indicator of each row. Applies to a `payload` tooltip. */
 	hideIndicator?: boolean;
+	/** Indicator shape of each row. Defaults to `"dot"`. */
 	indicator?: "line" | "dot" | "dashed";
+	/**
+	 * Key that names a row's config entry, read from the entry and then from
+	 * its data row. Defaults to the entry's `name`, then its `dataKey`.
+	 */
 	nameKey?: string;
+	/**
+	 * Key that names the label row's config entry. Defaults to the first
+	 * entry's `dataKey`, then its `name`.
+	 */
 	labelKey?: string;
+}
+
+/**
+ * The config entry of a tooltip entry: a string found under `key` on the
+ * entry, or else on its data row, names the config key; otherwise `key`
+ * itself does.
+ */
+function payloadConfig(
+	config: ChartConfig,
+	item: ChartTooltipItem,
+	key: string,
+): ChartConfig[string] | undefined {
+	const row = item.payload;
+	let configKey = key;
+	if (typeof item[key] === "string") configKey = item[key] as string;
+	else if (row && typeof row[key] === "string") configKey = row[key] as string;
+	return configKey in config ? config[configKey] : config[key];
 }
 
 export function ChartTooltipContent(
@@ -87,22 +170,175 @@ export function ChartTooltipContent(
 	const props = normalizeArgs<ChartTooltipContentProps>(first, second);
 	const {
 		class: className,
+		payload,
+		label,
+		labelFormatter,
+		labelClass,
+		formatter,
+		color,
+		config: configProp,
 		hideLabel = false,
 		hideIndicator = false,
 		indicator = "dot",
+		nameKey,
+		labelKey,
 		nodes,
 		...rest
 	} = props;
 
-	return div({
-		"data-slot": "chart-tooltip-content",
-		class: cnReactive(
-			"grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
-			className,
-		),
-		nodes,
-		...rest,
-	}) as HTMLElement;
+	const children = toChildren(nodes);
+	const el = div(
+		{
+			"data-slot": "chart-tooltip-content",
+			class: cnReactive(
+				"grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
+				className,
+			),
+			...rest,
+		},
+		payload ? [] : children,
+	) as HTMLElement;
+
+	// No data: the children are the whole tooltip.
+	if (!payload) return el;
+
+	const extra = children.length
+		? (div({ class: "contents" }, children) as HTMLElement)
+		: null;
+	const items = payload.filter((item) => item.type !== "none");
+	// A single row with a line or dashed indicator carries the label inside.
+	const nestLabel = items.length === 1 && indicator !== "dot";
+
+	const labelRow = (config: ChartConfig): HTMLElement | null => {
+		if (hideLabel || !payload.length) return null;
+		const [item] = payload;
+		const key = `${labelKey || item?.dataKey || item?.name || "value"}`;
+		const itemConfig = payloadConfig(config, item, key);
+		const value =
+			!labelKey && typeof label === "string"
+				? config[label]?.label || label
+				: itemConfig?.label;
+		const content = labelFormatter
+			? labelFormatter(value, payload)
+			: value
+				? String(value)
+				: null;
+		if (content == null) return null;
+		return div(
+			{
+				"data-slot": "chart-tooltip-label",
+				class: cn("font-medium", labelClass),
+			},
+			content,
+		) as HTMLElement;
+	};
+
+	const row = (
+		config: ChartConfig,
+		item: ChartTooltipItem,
+		index: number,
+	): Node => {
+		const rowClass = cn(
+			"flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
+			indicator === "dot" && "items-center",
+		);
+		if (formatter && item.value !== undefined && item.name) {
+			return div(
+				{ "data-slot": "chart-tooltip-item", class: rowClass },
+				formatter(item.value, item.name, item, index, item.payload),
+			) as Node;
+		}
+
+		const key = `${nameKey || item.name || item.dataKey || "value"}`;
+		const itemConfig = payloadConfig(config, item, key);
+		const parts: Node[] = [];
+
+		if (!hideIndicator) {
+			const mark = div({
+				"data-slot": "chart-tooltip-indicator",
+				"data-indicator": indicator,
+				class: cn(
+					"shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)",
+					indicator === "dot" && "h-2.5 w-2.5",
+					indicator === "line" && "w-1",
+					indicator === "dashed" &&
+						"w-0 border-[1.5px] border-dashed bg-transparent",
+					nestLabel && indicator === "dashed" && "my-0.5",
+				),
+			}) as HTMLElement;
+			const markColor =
+				color || (item.payload?.fill as string | undefined) || item.color;
+			if (markColor) {
+				mark.style.setProperty("--color-bg", markColor);
+				mark.style.setProperty("--color-border", markColor);
+			}
+			parts.push(mark);
+		}
+
+		const nested = nestLabel ? labelRow(config) : null;
+		const nameCell = div({ class: "grid gap-1.5" }, [
+			...(nested ? [nested] : []),
+			span(
+				{ class: "text-muted-foreground" },
+				String(itemConfig?.label || item.name || ""),
+			) as Node,
+		]) as Node;
+		const value = item.value;
+		const valueCell =
+			value != null && value !== "" && value !== false
+				? (span(
+						{ class: "font-mono font-medium text-foreground tabular-nums" },
+						typeof value === "number" ? value.toLocaleString() : String(value),
+					) as Node)
+				: null;
+		parts.push(
+			div(
+				{
+					class: cn(
+						"flex flex-1 justify-between leading-none",
+						nestLabel ? "items-end" : "items-center",
+					),
+				},
+				[nameCell, ...(valueCell ? [valueCell] : [])],
+			) as Node,
+		);
+
+		return div(
+			{ "data-slot": "chart-tooltip-item", class: rowClass },
+			parts,
+		) as Node;
+	};
+
+	const render = (config: ChartConfig) => {
+		const top = nestLabel ? null : labelRow(config);
+		// Release the bindings of a previous render (formatter output).
+		for (const child of Array.from(el.childNodes))
+			if (child !== extra) dispose(child);
+		el.replaceChildren(
+			...(top ? [top] : []),
+			div(
+				{ class: "grid gap-1.5" },
+				items.map((item, i) => row(config, item, i)),
+			) as Node,
+			...(extra ? [extra] : []),
+		);
+	};
+
+	render(configProp ?? {});
+
+	// Without a `config` prop, labels come from the enclosing ChartContainer,
+	// which is known once the tooltip is mounted.
+	if (!configProp) {
+		deferOwned(el, () => {
+			const chart = el.closest(
+				"[data-slot=chart]",
+			) as ElementWithContext | null;
+			const config = chart?.__chartConfig as ChartConfig | undefined;
+			if (config) render(config);
+		});
+	}
+
+	return el;
 }
 
 export interface ChartLegendContentProps extends BaseProps {

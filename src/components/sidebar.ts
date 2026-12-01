@@ -156,7 +156,10 @@ export function SidebarProvider(
 	// Not during a server render, even one with a browser-like DOM registered:
 	// there is no viewport to match and no keyboard to listen to.
 	if (typeof window !== "undefined" && !inServerRender()) {
-		const mql = window.matchMedia("(max-width: 768px)");
+		// 767px, not 768px: Tailwind's `md` variant starts at min-width 768px,
+		// so at exactly 768px the provider must report desktop, matching the
+		// `md:` classes that show the desktop sidebar.
+		const mql = window.matchMedia("(max-width: 767px)");
 		setIsMobile(mql.matches);
 		const onMqlChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
 		mql.addEventListener("change", onMqlChange);
@@ -216,7 +219,7 @@ export function Sidebar(
 	if (collapsible === "none") {
 		return div({
 			"data-slot": "sidebar",
-			class: cn(
+			class: cnReactive(
 				"flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
 				className,
 			),
@@ -251,7 +254,7 @@ export function Sidebar(
 	const containerEl = div(
 		{
 			"data-slot": "sidebar-container",
-			class: cn(
+			class: cnReactive(
 				"fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
 				side === "left"
 					? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"

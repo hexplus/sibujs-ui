@@ -65,7 +65,7 @@ export {
 	AvatarGroupCount,
 	AvatarImage,
 } from "./components/avatar";
-export type { BadgeProps } from "./components/badge";
+export type { BadgeProps, BadgeVariant } from "./components/badge";
 // Badge
 export { Badge, badgeVariants } from "./components/badge";
 export type { BreadcrumbLinkProps } from "./components/breadcrumb";
@@ -121,6 +121,7 @@ export type {
 	ChartContainerProps,
 	ChartStyleProps,
 	ChartTooltipContentProps,
+	ChartTooltipItem,
 } from "./components/chart";
 // Chart
 export {

@@ -428,6 +428,8 @@ export function CommandSeparator(
 export interface CommandDialogProps extends BaseProps {
 	/** Accepts a getter so a parent signal can drive the dialog reactively. */
 	open?: boolean | (() => boolean);
+	/** Initial open state when uncontrolled. */
+	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	title?: string;
 	description?: string;
@@ -441,6 +443,7 @@ export function CommandDialog(
 	const props = normalizeArgs<CommandDialogProps>(first, second);
 	const {
 		open,
+		defaultOpen,
 		onOpenChange,
 		title = "Command Palette",
 		description = "Search for a command to run...",
@@ -452,6 +455,7 @@ export function CommandDialog(
 	return Dialog(
 		{
 			open,
+			defaultOpen,
 			onOpenChange,
 		},
 		[
