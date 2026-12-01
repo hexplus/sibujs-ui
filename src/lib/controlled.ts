@@ -55,8 +55,8 @@ export type ControlledBinding<T> = [
  * which broke when `controlled` was a function — the signal then held the
  * function itself rather than the unwrapped value.
  *
- * Named to match the existing `bindField()` pattern in sibujs/ui — this
- * codebase uses plain verbs/nouns rather than `use*` prefixes.
+ * Named as a plain verb, like the rest of this codebase, rather than with a
+ * `use*` prefix.
  *
  * @param controlled   The controlled prop: value, getter, or undefined
  * @param defaultValue Seed used in uncontrolled mode

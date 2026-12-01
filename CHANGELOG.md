@@ -6,6 +6,24 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.11.0] - 2026-12-01
+
+### Added: sibujs 5 support
+
+The peer range widens to `sibujs >=3.2.0 <6.0.0`. The components use no API
+that sibujs 5.0 moved or removed, so nothing in them changes, and 3.x and 4.x
+stay supported: upgrading sibujs-ui does not force a framework upgrade.
+
+- The development dependency moves to `sibujs ^5.0.0`; the full suite,
+  type-check, build and registry end-to-end check pass on it.
+- The CI compatibility matrix adds sibujs `4.15.6`, the last 4.x release,
+  now that the lockfile is on 5.x.
+- The `Form*` components' documentation no longer points to the framework's
+  `form()` utility, which sibujs 5.0 removed. Validation and form state are
+  up to the application (signals and `derived()`, or any validation library).
+
+---
+
 ## [1.10.4] — 2026-11-30
 
 ### Changed — built and tested against sibujs 4.15.6

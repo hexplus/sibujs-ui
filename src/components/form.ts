@@ -7,7 +7,9 @@ import { type BaseProps, normalizeArgs } from "./types";
  * Form components provide the layout and styling for form fields.
  *
  * These components provide framework-agnostic form field containers.
- * Use sibujs's built-in form() utility for validation and state management.
+ * Validation and form state are up to the application: signals and `derived()`
+ * cover the common cases, and any validation library works alongside these
+ * components.
  */
 
 export function FormItem(
