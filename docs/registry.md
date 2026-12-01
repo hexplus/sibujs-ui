@@ -190,7 +190,7 @@ Every item follows `schema/registry-item.json`. `dist/registry/button.json`
   "type": "registry:ui",
   "title": "Button",
   "description": "A button with variants and sizes.",
-  "dependencies": ["class-variance-authority@^0.7.1", "sibujs@>=3.2.0 <5.0.0"],
+  "dependencies": ["class-variance-authority@^0.7.1", "sibujs@>=3.2.0 <6.0.0"],
   "devDependencies": [],
   "registryDependencies": ["base", "types", "utils"],
   "files": [
