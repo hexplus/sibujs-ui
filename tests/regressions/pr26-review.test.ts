@@ -106,8 +106,9 @@ describe("disabled Combobox input", () => {
 		expect(tag("combobox-chip-input")).toMatch(DISABLED_ATTR);
 		expect(tag("combobox-chip-remove")).toMatch(DISABLED_ATTR);
 		// ComboboxInput's chevron button.
-		const chevron = html.match(/<button[^>]*>(?:(?!<\/button>).)*combobox-trigger-icon/s)?.[0] ?? "";
-		expect(chevron.match(/<button[^>]*>/)?.[0]).toMatch(DISABLED_ATTR);
+		// Found by its own slot: older sibujs releases serialize the SVG icon
+		// inside it differently.
+		expect(tag("input-group-button")).toMatch(DISABLED_ATTR);
 	});
 
 	it("does not disable the controls of an enabled Combobox", () => {
