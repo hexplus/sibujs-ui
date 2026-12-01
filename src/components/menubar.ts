@@ -15,13 +15,176 @@ import {
 	nodeOwner,
 	ownedEffect,
 } from "../lib/lifecycle";
-import { cn, cnReactive } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import {
 	type BaseProps,
 	type ElementWithContext,
 	normalizeArgs,
 	toChildren,
 } from "./types";
+
+// ── Keyboard model ───────────────────────────────────────────────────────────
+//
+// The WAI-ARIA menubar pattern: on a trigger, ArrowLeft / ArrowRight move
+// between menus and Enter / Space / ArrowDown (ArrowUp) open the menu on its
+// first (last) item. Inside an open menu, ArrowDown / ArrowUp / Home / End
+// move between items, Enter / Space activate the focused item, ArrowRight
+// opens a submenu or moves to the next menu, ArrowLeft closes a submenu or
+// moves to the previous menu, and Escape closes the innermost open menu and
+// returns focus to what opened it.
+
+type Handler = (ev: Event) => void;
+
+const ITEM_SELECTOR =
+	"[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]";
+const PANEL_SELECTOR =
+	"[data-slot=menubar-content],[data-slot=menubar-sub-content]";
+
+/** Enabled items of one menu panel, in order (not those of nested panels). */
+function panelItems(panel: Element): HTMLElement[] {
+	return Array.from(panel.querySelectorAll<HTMLElement>(ITEM_SELECTOR)).filter(
+		(item) =>
+			!item.hasAttribute("data-disabled") &&
+			item.closest(PANEL_SELECTOR) === panel,
+	);
+}
+
+function focusItem(panel: Element, which: "first" | "last"): void {
+	const items = panelItems(panel);
+	(which === "first" ? items[0] : items[items.length - 1])?.focus();
+}
+
+/** Move focus inside a panel for ArrowDown / ArrowUp / Home / End. */
+function moveFocus(panel: Element, key: string): void {
+	const items = panelItems(panel);
+	if (items.length === 0) return;
+	const idx = items.indexOf(document.activeElement as HTMLElement);
+	let next: number;
+	if (key === "Home") next = 0;
+	else if (key === "End") next = items.length - 1;
+	else if (key === "ArrowDown")
+		next = idx < 0 ? 0 : Math.min(idx + 1, items.length - 1);
+	else next = idx < 0 ? items.length - 1 : Math.max(idx - 1, 0);
+	items[next].focus();
+}
+
+/** The `slot` part of a menu (not one of a nested menu). */
+function menuPart(menuEl: Element, slot: string): HTMLElement | null {
+	for (const node of menuEl.querySelectorAll<HTMLElement>(
+		`[data-slot=${slot}]`,
+	)) {
+		if (node.closest("[data-slot=menubar-menu]") === menuEl) return node;
+	}
+	return null;
+}
+
+/** Open a menu from the keyboard and focus its first (or last) item. */
+function openMenuAndFocus(menuEl: Element, which: "first" | "last"): void {
+	const ctx = (menuEl as ElementWithContext).__menubarMenu;
+	if (!ctx) return;
+	if (!ctx.isOpen()) ctx.open();
+	const content = menuPart(menuEl, "menubar-content");
+	if (content && ctx.isOpen()) focusItem(content, which);
+}
+
+/**
+ * ArrowLeft / ArrowRight between the menubar's menus, wrapping. An open menu
+ * hands over to the next one (opened on its first item); otherwise only the
+ * focus moves to the next trigger.
+ */
+function moveToMenu(menuEl: Element, dir: 1 | -1): void {
+	const bar = menuEl.closest("[data-slot=menubar]");
+	if (!bar) return;
+	const menus = Array.from(
+		bar.querySelectorAll("[data-slot=menubar-menu]"),
+	).filter((m) => m.closest("[data-slot=menubar]") === bar);
+	const idx = menus.indexOf(menuEl);
+	if (idx < 0 || menus.length < 2) return;
+	const next = menus[(idx + dir + menus.length) % menus.length];
+	const ctx = (menuEl as ElementWithContext).__menubarMenu;
+	if (ctx?.isOpen()) {
+		ctx.close();
+		openMenuAndFocus(next, "first");
+	} else {
+		menuPart(next, "menubar-trigger")?.focus();
+	}
+}
+
+/** Open the submenu a sub-trigger belongs to and focus its first item. */
+function openSubAndFocus(subTrigger: HTMLElement): void {
+	const subEl = subTrigger.closest("[data-slot=menubar-sub]");
+	const ctx = (subEl as ElementWithContext | null)?.__menubarSub;
+	if (!subEl || !ctx) return;
+	ctx.open();
+	const content = (subEl as ElementWithContext).__menubarSubContent as
+		| HTMLElement
+		| undefined;
+	if (content) focusItem(content, "first");
+}
+
+function closeSubAndFocusTrigger(subEl: Element): void {
+	(subEl as ElementWithContext).__menubarSub?.closeImmediate?.();
+	subEl.querySelector<HTMLElement>("[data-slot=menubar-sub-trigger]")?.focus();
+}
+
+/**
+ * Keys inside an open menu panel. `subEl` is set for a submenu panel. A key
+ * handled here is `preventDefault()`ed, so the shared Escape layer and an
+ * enclosing panel (a submenu rendered in place) leave it alone.
+ */
+function handlePanelKeydown(
+	ev: KeyboardEvent,
+	panel: HTMLElement,
+	menuEl: Element | null,
+	subEl: Element | null,
+): void {
+	if (ev.defaultPrevented) return;
+	const item = (ev.target as Element).closest?.(
+		ITEM_SELECTOR,
+	) as HTMLElement | null;
+	const onSubTrigger =
+		item?.getAttribute("data-slot") === "menubar-sub-trigger";
+	switch (ev.key) {
+		case "ArrowDown":
+		case "ArrowUp":
+		case "Home":
+		case "End":
+			ev.preventDefault();
+			moveFocus(panel, ev.key);
+			return;
+		case "Enter":
+		case " ":
+			if (!item || item.hasAttribute("data-disabled")) return;
+			ev.preventDefault();
+			if (onSubTrigger) {
+				openSubAndFocus(item);
+				return;
+			}
+			item.click();
+			// An item that closed the menu hands focus back to its trigger.
+			if (menuEl && !(menuEl as ElementWithContext).__menubarMenu?.isOpen())
+				menuPart(menuEl, "menubar-trigger")?.focus();
+			return;
+		case "ArrowRight":
+			ev.preventDefault();
+			if (item && onSubTrigger) openSubAndFocus(item);
+			else if (menuEl) moveToMenu(menuEl, 1);
+			return;
+		case "ArrowLeft":
+			ev.preventDefault();
+			if (subEl) closeSubAndFocusTrigger(subEl);
+			else if (menuEl) moveToMenu(menuEl, -1);
+			return;
+		case "Escape":
+			ev.preventDefault();
+			if (subEl) closeSubAndFocusTrigger(subEl);
+			else if (menuEl) {
+				(menuEl as ElementWithContext).__menubarMenu?.close();
+				menuPart(menuEl, "menubar-trigger")?.focus();
+			}
+			return;
+	}
+}
 
 // ── Menubar ──────────────────────────────────────────────────────────────────
 
@@ -131,7 +294,41 @@ export function MenubarTrigger(
 					"[data-slot=menubar-menu]",
 				);
 				if (menuEl) (menuEl as ElementWithContext).__menubarMenu?.toggle();
-				(on as Record<string, (ev: Event) => void>)?.click?.(ev);
+				(on as Record<string, Handler>)?.click?.(ev);
+			},
+			keydown: (ev: Event) => {
+				const kev = ev as KeyboardEvent;
+				const menuEl = (ev.currentTarget as HTMLElement).closest(
+					"[data-slot=menubar-menu]",
+				);
+				if (menuEl && !kev.defaultPrevented) {
+					switch (kev.key) {
+						case "ArrowRight":
+						case "ArrowLeft":
+							kev.preventDefault();
+							moveToMenu(menuEl, kev.key === "ArrowRight" ? 1 : -1);
+							break;
+						case "ArrowDown":
+						case "Enter":
+						case " ":
+							// Prevented, so the button's own click does not toggle
+							// the menu straight back closed.
+							kev.preventDefault();
+							openMenuAndFocus(menuEl, "first");
+							break;
+						case "ArrowUp":
+							kev.preventDefault();
+							openMenuAndFocus(menuEl, "last");
+							break;
+					}
+				}
+				(on as Record<string, Handler>)?.keydown?.(ev);
+			},
+			keyup: (ev: Event) => {
+				// Some browsers activate a button on the Space keyup; the keydown
+				// already opened the menu.
+				if ((ev as KeyboardEvent).key === " ") ev.preventDefault();
+				(on as Record<string, Handler>)?.keyup?.(ev);
 			},
 		},
 		...rest,
@@ -214,6 +411,15 @@ export function MenubarContent(
 				(menuEl as ElementWithContext).__menubarMenu?.close();
 		}
 	};
+
+	content.addEventListener("keydown", (ev: KeyboardEvent) => {
+		handlePanelKeydown(
+			ev,
+			content,
+			content.closest("[data-slot=menubar-menu]"),
+			null,
+		);
+	});
 
 	deferOwned(content, (owner) => {
 		const menuEl = content.closest("[data-slot=menubar-menu]");
@@ -323,25 +529,28 @@ export function MenubarItem(
 		"data-disabled": disabled ? "" : undefined,
 		role: "menuitem",
 		tabindex: disabled ? undefined : "0",
-		class: cn(
+		class: cnReactive(
 			"relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!",
 			className,
 		),
 		nodes,
+		// Every `on` handler is forwarded; `click` is composed with the select.
+		on: {
+			...on,
+			click: (ev: Event) => {
+				if (disabled) return;
+				onSelect?.();
+				// Close from root menu or portaled sub-content
+				const menuEl =
+					el.closest("[data-slot=menubar-menu]") ??
+					(el.closest("[data-slot=menubar-sub-content]") as ElementWithContext)
+						?.__menubarRoot;
+				if (menuEl) (menuEl as ElementWithContext).__menubarMenu?.close();
+				(on as Record<string, Handler>)?.click?.(ev);
+			},
+		},
 		...rest,
 	}) as HTMLElement;
-
-	el.addEventListener("click", (ev: Event) => {
-		if (disabled) return;
-		onSelect?.();
-		// Close from root menu or portaled sub-content
-		const menuEl =
-			el.closest("[data-slot=menubar-menu]") ??
-			(el.closest("[data-slot=menubar-sub-content]") as ElementWithContext)
-				?.__menubarRoot;
-		if (menuEl) (menuEl as ElementWithContext).__menubarMenu?.close();
-		(on as Record<string, (ev: Event) => void>)?.click?.(ev);
-	});
 
 	return el;
 }
@@ -421,7 +630,7 @@ export function MenubarCheckboxItem(
 			"aria-checked": () => String(isChecked()),
 			"data-disabled": disabled ? "" : undefined,
 			tabindex: disabled ? undefined : "0",
-			class: cn(
+			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-xs py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			),
@@ -531,7 +740,7 @@ export function MenubarRadioItem(
 			role: "menuitemradio",
 			"data-disabled": disabled ? "" : undefined,
 			tabindex: disabled ? undefined : "0",
-			class: cn(
+			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-xs py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			),
@@ -645,22 +854,54 @@ export function MenubarSubTrigger(
 	const props = normalizeArgs<MenubarSubTriggerProps>(first, second);
 	const { class: className, inset, nodes, on, ...rest } = props;
 
+	const openSub = () => {
+		const subEl = el.closest("[data-slot=menubar-sub]");
+		if (subEl) (subEl as ElementWithContext).__menubarSub?.open();
+	};
+
 	const el = div(
 		{
 			"data-slot": "menubar-sub-trigger",
 			"data-inset": inset,
+			"data-state": "closed",
+			role: "menuitem",
+			"aria-haspopup": "menu",
+			"aria-expanded": "false",
+			tabindex: "0",
 			class: cnReactive(
 				"flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
 				className,
 			),
+			// Every `on` handler is forwarded; the open handlers compose with them.
+			on: {
+				...on,
+				mouseenter: (ev: Event) => {
+					openSub();
+					(on as Record<string, Handler>)?.mouseenter?.(ev);
+				},
+				click: (ev: Event) => {
+					openSub();
+					(on as Record<string, Handler>)?.click?.(ev);
+				},
+			},
 			...rest,
 		},
 		[...toChildren(nodes), ChevronRightIcon({ class: "ml-auto h-4 w-4" })],
 	) as HTMLElement;
 
-	el.addEventListener("mouseenter", () => {
+	deferOwned(el, () => {
 		const subEl = el.closest("[data-slot=menubar-sub]");
-		if (subEl) (subEl as ElementWithContext).__menubarSub?.open();
+		const ctx = (subEl as ElementWithContext | null)?.__menubarSub;
+		if (!ctx) return;
+		ownedEffect(
+			el,
+			() => {
+				const open = ctx.isOpen();
+				el.setAttribute("data-state", open ? "open" : "closed");
+				el.setAttribute("aria-expanded", String(open));
+			},
+			{ server: true },
+		);
 	});
 
 	return el;
@@ -697,6 +938,13 @@ export function MenubarSubContent(
 		const rootMenu = subEl.closest("[data-slot=menubar-menu]");
 		if (rootMenu)
 			(content as ElementWithContext).__menubarRoot = rootMenu as HTMLElement;
+		// The sub-trigger's keyboard path finds the (portaled) panel here.
+		(subEl as ElementWithContext).__menubarSubContent = content;
+
+		// Keys inside the portaled panel never bubble through the menubar.
+		content.addEventListener("keydown", (ev: KeyboardEvent) => {
+			handlePanelKeydown(ev, content, rootMenu, subEl);
+		});
 
 		// Portal to body. Cleanup is owned by the in-tree sub root, since a
 		// disposer on the portaled node would never run. A server render keeps

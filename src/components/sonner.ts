@@ -32,25 +32,84 @@ let toasterConfig: {
 	visibleToasts?: number;
 } = {};
 
+/**
+ * One auto-dismiss timer per toast id, started the first time the toast is
+ * shown and cleared when the toast goes away (by timer, dismiss or action),
+ * so a removed toast's timer can never fire later.
+ */
+const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>();
+/** Rendered toast elements by id, for the container they were built for. */
+const toastElements = new Map<number, HTMLElement>();
+let elementsContainer: HTMLElement | null = null;
+
+function clearDismissTimer(id: number) {
+	const timer = dismissTimers.get(id);
+	if (timer !== undefined) {
+		clearTimeout(timer);
+		dismissTimers.delete(id);
+	}
+}
+
 function removeToast(id: number) {
+	clearDismissTimer(id);
 	setToasts(toasts().filter((t) => t.id !== id));
 	renderToasts();
 }
 
+/**
+ * Bring the container in line with the toast list. Toasts already on screen
+ * keep their element (no rebuild, no replayed enter animation, no second
+ * timer); only new toasts are built and only removed ones are dropped.
+ */
 function renderToasts() {
-	if (!toasterContainer) return;
+	const container = toasterContainer;
+	if (!container) return;
 
-	// Clear existing toasts
-	while (toasterContainer.firstChild) {
-		toasterContainer.removeChild(toasterContainer.firstChild);
+	// Elements are built with one Toaster's options; a different Toaster
+	// instance starts from scratch.
+	if (elementsContainer !== container) {
+		toastElements.clear();
+		elementsContainer = container;
 	}
 
 	const currentToasts = toasts();
+	const live = new Set(currentToasts.map((t) => t.id));
+	for (const id of [...toastElements.keys()]) {
+		if (!live.has(id)) toastElements.delete(id);
+	}
+	for (const id of [...dismissTimers.keys()]) {
+		if (!live.has(id)) clearDismissTimer(id);
+	}
+
 	const maxVisible = toasterConfig.visibleToasts ?? Infinity;
 	const visibleToasts = currentToasts.slice(-maxVisible);
-	for (const t of visibleToasts) {
-		const toastEl = createToastElement(t);
-		toasterContainer.appendChild(toastEl);
+	visibleToasts.forEach((t, index) => {
+		let toastEl = toastElements.get(t.id);
+		if (!toastEl) {
+			toastEl = createToastElement(t);
+			toastElements.set(t.id, toastEl);
+		}
+		startDismissTimer(t);
+		const atIndex = container.children[index] ?? null;
+		if (atIndex !== toastEl) container.insertBefore(toastEl, atIndex);
+	});
+	while (container.children.length > visibleToasts.length) {
+		container.lastElementChild?.remove();
+	}
+}
+
+/** Start the toast's auto-dismiss timer, once (loading toasts have none by default). */
+function startDismissTimer(t: ToastData) {
+	if (dismissTimers.has(t.id)) return;
+	const duration = t.duration ?? (t.variant === "loading" ? 0 : 4000);
+	if (duration > 0) {
+		dismissTimers.set(
+			t.id,
+			setTimeout(() => {
+				dismissTimers.delete(t.id);
+				removeToast(t.id);
+			}, duration),
+		);
 	}
 }
 
@@ -204,14 +263,7 @@ function createToastElement(t: ToastData): HTMLElement {
 		toastNodes,
 	) as HTMLElement;
 
-	// Auto-dismiss (loading toasts don't auto-dismiss by default)
-	const duration = t.duration ?? (variant === "loading" ? 0 : 4000);
-	if (duration > 0) {
-		setTimeout(() => {
-			removeToast(t.id);
-		}, duration);
-	}
-
+	// The auto-dismiss timer is owned by renderToasts (one per toast).
 	return toastEl as HTMLElement;
 }
 
@@ -368,6 +420,8 @@ toast.dismiss = (id?: number) => {
 	if (id !== undefined) {
 		removeToast(id);
 	} else {
+		for (const timer of dismissTimers.values()) clearTimeout(timer);
+		dismissTimers.clear();
 		setToasts([]);
 		renderToasts();
 	}

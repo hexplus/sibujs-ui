@@ -174,11 +174,25 @@ export function DropdownMenuContent(
 	// Store menuEl reference to survive portaling to body
 	let menuEl: HTMLElement | null = null;
 
+	// Sub-contents are portaled to <body> on their own, so a press inside one
+	// is outside both the root and this content; it still belongs to the menu.
+	const inOwnSubContent = (target: Node): boolean => {
+		const sub = (
+			target instanceof Element ? target : target.parentElement
+		)?.closest?.("[data-slot=dropdown-menu-sub-content]") as
+			| ElementWithContext
+			| null
+			| undefined;
+		return !!sub && sub.__dropdownRoot === menuEl;
+	};
+
 	const handleOutsideClick = (ev: MouseEvent) => {
+		const target = ev.target as Node;
 		if (
 			menuEl &&
-			!menuEl.contains(ev.target as Node) &&
-			!content.contains(ev.target as Node)
+			!menuEl.contains(target) &&
+			!content.contains(target) &&
+			!inOwnSubContent(target)
 		) {
 			(menuEl as ElementWithContext).__dropdown?.close();
 		}

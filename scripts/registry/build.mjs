@@ -189,8 +189,14 @@ export function subsetIcons(source, wanted) {
 		while (!lines[i].includes("*/")) i++;
 		i++;
 	}
+	/** Import lines of the full file: the subset keeps them, since createSvg uses them. */
+	const imports = [];
 	for (; i < lines.length; i++) {
 		const line = lines[i];
+		if (/^import\s/.test(line)) {
+			imports.push(line);
+			continue;
+		}
 		const head = /^(?:export\s+)?(function|const|interface)\s+([A-Za-z_$][\w$]*)/.exec(line);
 		if (!head) continue;
 		let end = i;
@@ -203,6 +209,14 @@ export function subsetIcons(source, wanted) {
 
 	const byName = new Map(blocks.map((b) => [b.name, b]));
 	const keep = new Set(["SVG_NS", "IconProps", "createSvg"]);
+	// Module-private helpers createSvg itself uses (its prop table, the style
+	// serializer) travel with it.
+	const createSvgText = byName.get("createSvg")?.text ?? "";
+	for (const b of blocks) {
+		if (b.name !== "createSvg" && !b.text.startsWith("export") && new RegExp(`\\b${b.name}\\b`).test(createSvgText)) {
+			keep.add(b.name);
+		}
+	}
 	const pending = [...wanted];
 	while (pending.length) {
 		const name = pending.pop();
@@ -239,7 +253,8 @@ export function subsetIcons(source, wanted) {
 		.filter((b) => keep.has(b.name))
 		.map((b) => b.text)
 		.join("\n\n");
-	return `${header}\n\n${body}\n`;
+	const importBlock = imports.length > 0 ? `${imports.join("\n")}\n\n` : "";
+	return `${header}\n\n${importBlock}${body}\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -310,10 +325,22 @@ export function buildRegistry(root = ROOT) {
 		for (const icon of result.icons) wantedIcons.add(icon);
 		analyzed.set(item.name, { item, ...result });
 	}
+	const iconsContent = subsetIcons(read(iconsPath), wantedIcons);
+	// The subset's package imports (createSvg writes attributes through sibujs)
+	// become the item's dependencies, as for any other copied file.
+	const iconsDependencies = new Set();
+	for (const m of iconsContent.matchAll(/^import\s[^;]*?from\s*["']([^"'.][^"']*)["']/gm)) {
+		const name = packageName(m[1]);
+		const range = pkg.dependencies?.[name] ?? pkg.peerDependencies?.[name];
+		if (!range) {
+			throw new Error(`[registry] src/icons.ts imports "${m[1]}", which is not a dependency or peerDependency of sibujs-ui`);
+		}
+		iconsDependencies.add(`${name}@${range}`);
+	}
 	analyzed.set("icons", {
 		item: sources.get(iconsPath),
-		content: subsetIcons(read(iconsPath), wantedIcons),
-		dependencies: new Set(),
+		content: iconsContent,
+		dependencies: iconsDependencies,
 		registryDependencies: new Set(),
 	});
 

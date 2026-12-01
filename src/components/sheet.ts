@@ -101,18 +101,29 @@ export function SheetClose(
 ): HTMLElement {
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { nodes, on, ...rest } = props;
+	// Every `on` handler is forwarded; `click` is composed with the close.
 	const el = div({
 		"data-slot": "sheet-close",
 		class: "flex flex-col",
 		nodes,
+		on: {
+			...on,
+			click: (ev: Event) => {
+				// Inside SheetContent, close through the content; anywhere else
+				// inside the Sheet root (a footer, the trigger area), close the
+				// nearest Sheet directly, as DialogClose does.
+				const target = ev.currentTarget as HTMLElement;
+				const contentEl = target.closest("[data-slot=sheet-content]");
+				if (contentEl) (contentEl as ElementWithContext).__sheetClose?.();
+				else
+					(
+						target.closest("[data-slot=sheet]") as ElementWithContext | null
+					)?.__sheet?.close();
+				(on as Record<string, (ev: Event) => void>)?.click?.(ev);
+			},
+		},
 		...rest,
 	}) as HTMLElement;
-
-	el.addEventListener("click", (ev: Event) => {
-		const contentEl = el.closest("[data-slot=sheet-content]");
-		if (contentEl) (contentEl as ElementWithContext).__sheetClose?.();
-		(on as Record<string, (ev: Event) => void>)?.click?.(ev);
-	});
 
 	return el;
 }

@@ -78,30 +78,91 @@ async function main() {
  * Re-generate: node scripts/gen-icons.mjs
  */
 
+import { bindDynamic } from "sibujs";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export interface IconProps {
-\tclass?: string;
-\tsize?: number;
-\t"aria-hidden"?: string;
-\t[attr: string]: unknown;
+	class?: string;
+	size?: number;
+	/** Ignored when the icon is labelled (\`aria-label\` / \`aria-labelledby\`). */
+	"aria-hidden"?: string | boolean;
+	/** Names the icon for assistive tech; it then gets \`role="img"\`. */
+	"aria-label"?: string;
+	/** Event listeners, as on the tag factories. */
+	on?: Record<string, (ev: Event) => void>;
+	/**
+	 * Any other SVG attribute (\`stroke-width\`, \`color\`, \`style\`, \`id\`,
+	 * \`data-*\`, ...), applied to the \`<svg>\` through the framework's attribute
+	 * writer. A getter stays reactive. \`on*\` attributes are refused; use \`on\`.
+	 */
+	[attr: string]: unknown;
+}
+
+/** Props createSvg handles itself instead of writing them as attributes. */
+const OWN_PROPS = new Set(["class", "size", "aria-hidden", "on"]);
+
+/** A style object becomes a declaration list (the writer sanitizes it). */
+function styleText(value: unknown): unknown {
+	if (value === null || typeof value !== "object") return value;
+	return Object.entries(value as Record<string, unknown>)
+		.filter(([, v]) => v != null && v !== "")
+		.map(
+			([k, v]) =>
+				\`\${k.startsWith("--") ? k : k.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`)}: \${v}\`,
+		)
+		.join("; ");
 }
 
 function createSvg(props: IconProps = {}): SVGSVGElement {
-\tconst svg = document.createElementNS(SVG_NS, "svg");
-\tconst size = props.size ?? 24;
-\tsvg.setAttribute("xmlns", SVG_NS);
-\tsvg.setAttribute("width", String(size));
-\tsvg.setAttribute("height", String(size));
-\tsvg.setAttribute("viewBox", "0 0 24 24");
-\tsvg.setAttribute("fill", "none");
-\tsvg.setAttribute("stroke", "currentColor");
-\tsvg.setAttribute("stroke-width", "2");
-\tsvg.setAttribute("stroke-linecap", "round");
-\tsvg.setAttribute("stroke-linejoin", "round");
-\tif (props.class) svg.setAttribute("class", props.class);
-\tif (props["aria-hidden"]) svg.setAttribute("aria-hidden", props["aria-hidden"]);
-\treturn svg;
+	const svg = document.createElementNS(SVG_NS, "svg");
+	const size = props.size ?? 24;
+	svg.setAttribute("xmlns", SVG_NS);
+	svg.setAttribute("width", String(size));
+	svg.setAttribute("height", String(size));
+	svg.setAttribute("viewBox", "0 0 24 24");
+	svg.setAttribute("fill", "none");
+	svg.setAttribute("stroke", "currentColor");
+	svg.setAttribute("stroke-width", "2");
+	svg.setAttribute("stroke-linecap", "round");
+	svg.setAttribute("stroke-linejoin", "round");
+	if (typeof props.class === "string" && props.class)
+		svg.setAttribute("class", props.class);
+	else if (typeof props.class === "function")
+		bindDynamic(svg as unknown as HTMLElement, "class", props.class);
+
+	// A labelled icon is content: it is announced as an image, never hidden.
+	const labelled =
+		props["aria-label"] != null || props["aria-labelledby"] != null;
+	const hidden = props["aria-hidden"];
+	if (labelled) {
+		if (props.role == null) svg.setAttribute("role", "img");
+	} else if (hidden != null && hidden !== false) {
+		svg.setAttribute("aria-hidden", hidden === true ? "true" : String(hidden));
+	}
+
+	// Every other prop is an attribute. The framework's writer refuses \`on*\`
+	// handler attributes, checks URL attributes, sanitizes \`style\` and keeps
+	// getters reactive, exactly as for a tag factory prop.
+	for (const key of Object.keys(props)) {
+		if (OWN_PROPS.has(key)) continue;
+		const value = props[key];
+		if (value === undefined) continue;
+		bindDynamic(
+			svg as unknown as HTMLElement,
+			key,
+			(key === "style" && typeof value !== "function"
+				? styleText(value)
+				: value) as string | (() => unknown),
+		);
+	}
+
+	if (props.on) {
+		for (const [type, handler] of Object.entries(props.on)) {
+			if (typeof handler === "function") svg.addEventListener(type, handler);
+		}
+	}
+	return svg;
 }
 
 function path(svg: SVGSVGElement, d: string): void {

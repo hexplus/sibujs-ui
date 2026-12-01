@@ -22,6 +22,10 @@ import {
 } from "./types";
 
 export interface TooltipProps extends BaseProps {
+	/**
+	 * Milliseconds between pointer enter / focus and opening. Defaults to the
+	 * enclosing TooltipProvider's `delayDuration`, or 0 without one.
+	 */
 	delayDuration?: number;
 	/** Open state. Accepts a literal OR a reactive getter. */
 	open?: boolean | (() => boolean);
@@ -30,21 +34,47 @@ export interface TooltipProps extends BaseProps {
 }
 
 export interface TooltipProviderProps extends BaseProps {
+	/**
+	 * Default open delay (ms) for every Tooltip inside this provider. A
+	 * Tooltip's own `delayDuration` still wins.
+	 */
 	delayDuration?: number;
 }
+
+/** Provider settings, keyed by the provider element. */
+const providerDelays = new WeakMap<Element, number>();
 
 export function TooltipProvider(
 	first?: TooltipProviderProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<TooltipProviderProps>(first, second);
-	const { nodes, ...rest } = props;
-	return div({
+	// `delayDuration` is configuration, not an attribute: keep it off the div.
+	const { delayDuration, nodes, ...rest } = props;
+	const el = div({
 		"data-slot": "tooltip-provider",
 		style: "display: contents",
 		nodes,
 		...rest,
 	}) as HTMLElement;
+	if (delayDuration !== undefined) providerDelays.set(el, delayDuration);
+	return el;
+}
+
+/**
+ * The open delay for a tooltip: its own `delayDuration` when given, else the
+ * nearest TooltipProvider's, else 0. Resolved when opening, since a tooltip
+ * finds its provider only once it is in the tree.
+ */
+function resolveDelay(el: HTMLElement, own: number | undefined): number {
+	if (own !== undefined) return own;
+	let provider = el.parentElement?.closest("[data-slot=tooltip-provider]");
+	while (provider) {
+		const delay = providerDelays.get(provider);
+		if (delay !== undefined) return delay;
+		provider = provider.parentElement?.closest("[data-slot=tooltip-provider]");
+	}
+	return 0;
 }
 
 interface TooltipContext {
@@ -60,7 +90,7 @@ export function Tooltip(
 ): HTMLElement {
 	const props = normalizeArgs<TooltipProps>(first, second);
 	const {
-		delayDuration = 0,
+		delayDuration: ownDelay,
 		open: controlledOpen,
 		defaultOpen = false,
 		onOpenChange,
@@ -96,6 +126,7 @@ export function Tooltip(
 				clearTimeout(delayTimer);
 				delayTimer = null;
 			}
+			const delayDuration = resolveDelay(el, ownDelay);
 			if (delayDuration > 0) {
 				delayTimer = setTimeout(() => {
 					delayTimer = null;

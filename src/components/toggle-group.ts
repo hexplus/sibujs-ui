@@ -1,8 +1,8 @@
 import type { VariantProps } from "class-variance-authority";
-import { button as buttonTag, div, type NodeChildren } from "sibujs";
+import { button as buttonTag, div, type NodeChildren, signal } from "sibujs";
 import { bindGetterControlled } from "../lib/controlled";
 import { deferOwned, nodeOwner, ownedEffect } from "../lib/lifecycle";
-import { cn } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import { toggleVariants } from "./toggle";
 import {
 	type BaseProps,
@@ -65,7 +65,7 @@ export function ToggleGroup(
 		"data-disabled": disabled ? "true" : undefined,
 		role: "group",
 		style: { "--gap": String(spacing) } as Record<string, string>,
-		class: cn(
+		class: cnReactive(
 			"group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs",
 			className,
 		),
@@ -76,7 +76,7 @@ export function ToggleGroup(
 	// The controlled-prop subscription dies with this element.
 	nodeOwner(el).add(stopControlled);
 
-	(el as ElementWithContext).__toggleGroup = {
+	const ctx = {
 		variant,
 		size,
 		spacing,
@@ -89,6 +89,16 @@ export function ToggleGroup(
 			onValueChange?.(next);
 		},
 	};
+	(el as ElementWithContext).__toggleGroup = ctx;
+
+	// The items were built before this group (they are its arguments), so
+	// hand them the group's variant, size and spacing now, in the same
+	// synchronous pass: they are styled from their first paint, and in server
+	// markup. Items added later pick the group up when they mount.
+	for (const item of el.querySelectorAll("[data-slot=toggle-group-item]")) {
+		if (item.closest("[data-slot=toggle-group]") === el)
+			(item as ElementWithContext).__toggleGroupItemAttach?.(ctx);
+	}
 
 	return el as HTMLElement;
 }
@@ -109,52 +119,56 @@ export function ToggleGroupItem(
 		...rest
 	} = props;
 
+	// Variant and size: the item's own until it joins a group, then the
+	// group's. A signal, so the class is right from creation and follows the
+	// group as soon as it attaches (no frame in between, no flash).
+	const [style, setStyle] = signal<{
+		variant: ToggleGroupItemProps["variant"];
+		size: ToggleGroupItemProps["size"];
+	}>({ variant: itemVariant ?? "default", size: itemSize ?? "default" });
+
 	const el = buttonTag({
 		"data-slot": "toggle-group-item",
 		"data-value": itemValue,
 		"data-state": "off",
 		"aria-pressed": "false",
+		"data-variant": () => style().variant || "default",
+		"data-size": () => style().size || "default",
+		"data-spacing": "0",
 		type: "button",
 		disabled: itemDisabled,
+		class: cnReactive(
+			() => toggleVariants(style()),
+			"w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
+			"data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
+			className,
+		),
 		nodes,
 		...rest,
 	}) as HTMLElement;
 
-	// Apply classes on the next frame — walk up to find group context
-	// (the group element is created before its children in the nodes array).
-	// Owned, so a disposed item never writes attributes afterwards.
-	nodeOwner(el).raf(() => {
-		const groupEl = el.closest("[data-slot=toggle-group]");
-		const ctx = groupEl ? (groupEl as ElementWithContext).__toggleGroup : null;
-
-		const v = ctx?.variant ?? itemVariant ?? "default";
-		const s = ctx?.size ?? itemSize ?? "default";
-		const sp = ctx?.spacing ?? 0;
-		const isDisabled = (ctx?.disabled || itemDisabled) ?? false;
-
-		el.setAttribute("data-variant", v || "default");
-		el.setAttribute("data-size", s || "default");
-		el.setAttribute("data-spacing", String(sp));
-		if (isDisabled) (el as HTMLButtonElement).disabled = true;
-
-		el.className = cn(
-			toggleVariants({ variant: v, size: s }),
-			"w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
-			"data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
-			className,
-		);
-
-		// Set initial state
-		if (ctx) {
-			const current = ctx.value();
-			const isOn =
-				ctx.type === "multiple"
-					? Array.isArray(current) && current.includes(itemValue)
-					: current === itemValue;
-			el.setAttribute("data-state", isOn ? "on" : "off");
-			el.setAttribute("aria-pressed", String(isOn));
-		}
-	});
+	let attachedTo: unknown = null;
+	/** Take the group's variant, size, spacing, disabled state and value. */
+	const attach = (ctx: ElementWithContext["__toggleGroup"]) => {
+		if (!ctx || attachedTo === ctx) return;
+		attachedTo = ctx;
+		setStyle({
+			variant: ctx.variant ?? itemVariant ?? "default",
+			size: ctx.size ?? itemSize ?? "default",
+		});
+		el.setAttribute("data-spacing", String(ctx.spacing ?? 0));
+		// The content attribute, which the server DOM also implements.
+		if (ctx.disabled) el.setAttribute("disabled", "");
+		const current = ctx.value();
+		const isOn =
+			ctx.type === "multiple"
+				? Array.isArray(current) && current.includes(itemValue)
+				: current === itemValue;
+		el.setAttribute("data-state", isOn ? "on" : "off");
+		el.setAttribute("aria-pressed", String(isOn));
+	};
+	// Called by ToggleGroup right after it is built around this item.
+	(el as ElementWithContext).__toggleGroupItemAttach = attach;
 
 	// Click handler
 	el.addEventListener("click", (ev: Event) => {
@@ -182,6 +196,8 @@ export function ToggleGroupItem(
 		if (!groupEl) return;
 		const ctx = (groupEl as ElementWithContext).__toggleGroup;
 		if (!ctx) return;
+		// An item inserted into an existing group attaches here.
+		attach(ctx);
 
 		ownedEffect(
 			el,

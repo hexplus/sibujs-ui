@@ -91,7 +91,17 @@ export const fieldVariants = cva(
 export interface FieldProps
 	extends BaseProps,
 		VariantProps<typeof fieldVariants> {
+	/**
+	 * Sets `data-invalid="true"`, which styles the field (destructive text).
+	 * As in shadcn's Field it does not reach the control: give the control
+	 * `aria-invalid` yourself.
+	 */
 	invalid?: boolean;
+	/**
+	 * Sets `data-disabled="true"`, which dims the field's labels. As in
+	 * shadcn's Field it does not reach the control: give the control
+	 * `disabled` yourself.
+	 */
 	disabled?: boolean;
 }
 

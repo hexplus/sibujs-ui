@@ -92,6 +92,21 @@ function fireLayout(groupEl: Element): void {
 	ctx?.onLayout?.(getPanels(groupEl).map(readSize));
 }
 
+/**
+ * Fire a collapsible panel's `onCollapse` / `onExpand` when a resize moved
+ * its size across `collapsedSize`. Every resize path (drag, keyboard,
+ * double-click reset) reports through here so they stay consistent.
+ */
+function notifyCollapse(panel: HTMLElement, was: number): void {
+	const ctx: PanelContext | undefined = (panel as ElementWithContext)
+		.__panelCtx;
+	if (!ctx?.collapsible) return;
+	const now = readSize(panel);
+	const t = ctx.collapsedSize ?? 0;
+	if (was > t && now <= t) ctx.onCollapse?.();
+	else if (was <= t && now > t) ctx.onExpand?.();
+}
+
 /** Resize two adjacent panels by a delta (in percentage points). */
 function resizePair(
 	prev: HTMLElement,
@@ -135,18 +150,8 @@ function resizePair(
 
 	writeSize(prev, newPrev);
 	writeSize(next, newNext);
-
-	// Collapse / expand detection
-	if (prevCtx?.collapsible) {
-		const t = prevCtx.collapsedSize ?? 0;
-		if (prevSize > t && newPrev <= t) prevCtx.onCollapse?.();
-		if (prevSize <= t && newPrev > t) prevCtx.onExpand?.();
-	}
-	if (nextCtx?.collapsible) {
-		const t = nextCtx.collapsedSize ?? 0;
-		if (nextSize > t && newNext <= t) nextCtx.onCollapse?.();
-		if (nextSize <= t && newNext > t) nextCtx.onExpand?.();
-	}
+	notifyCollapse(prev, prevSize);
+	notifyCollapse(next, nextSize);
 
 	fireLayout(groupEl);
 }
@@ -466,18 +471,8 @@ export function ResizableHandle(
 
 		writeSize(prevPanel, newPrev);
 		writeSize(nextPanel, newNext);
-
-		// Collapse / expand
-		if (prevCtx?.collapsible) {
-			const t = prevCtx.collapsedSize ?? 0;
-			if (prevWas > t && newPrev <= t) prevCtx.onCollapse?.();
-			if (prevWas <= t && newPrev > t) prevCtx.onExpand?.();
-		}
-		if (nextCtx?.collapsible) {
-			const t = nextCtx.collapsedSize ?? 0;
-			if (nextWas > t && newNext <= t) nextCtx.onCollapse?.();
-			if (nextWas <= t && newNext > t) nextCtx.onExpand?.();
-		}
+		notifyCollapse(prevPanel, prevWas);
+		notifyCollapse(nextPanel, nextWas);
 
 		fireLayout(groupEl);
 	};
@@ -550,13 +545,19 @@ export function ResizableHandle(
 
 		const pc: PanelContext | undefined = (p as ElementWithContext).__panelCtx;
 		const nc: PanelContext | undefined = (n as ElementWithContext).__panelCtx;
-		const total = readSize(p) + readSize(n);
+		const prevWas = readSize(p);
+		const nextWas = readSize(n);
+		const total = prevWas + nextWas;
 		const pd = pc?.defaultSize ?? 50;
 		const nd = nc?.defaultSize ?? 50;
 		const dt = pd + nd;
 
 		writeSize(p, (pd / dt) * total);
 		writeSize(n, (nd / dt) * total);
+		// A reset that crosses `collapsedSize` collapses or expands the panel,
+		// and reports it exactly like a drag or keyboard resize.
+		notifyCollapse(p, prevWas);
+		notifyCollapse(n, nextWas);
 		fireLayout(groupEl);
 	});
 

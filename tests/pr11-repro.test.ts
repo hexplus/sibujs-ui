@@ -522,7 +522,11 @@ describe("DEFECT 4 — no callbacks or DOM mutation after disposal", () => {
 		}
 	});
 
-	it("cancels a pending ToggleGroup item frame", async () => {
+	// The item used to style itself in a frame, which had to be cancelled on
+	// disposal. It is now styled synchronously when its group is built, so no
+	// frame exists; the intent (a disposed item is never written afterwards)
+	// still holds for the deferred mount wiring.
+	it("schedules no ToggleGroup item frame and never writes a disposed item", async () => {
 		const raf = captureFrames();
 		try {
 			const group = ToggleGroup({ type: "single" }, [
@@ -533,12 +537,14 @@ describe("DEFECT 4 — no callbacks or DOM mutation after disposal", () => {
 			const item = group.querySelector(
 				"[data-slot=toggle-group-item]",
 			) as HTMLElement;
-			expect(raf.count()).toBeGreaterThan(0);
+			expect(raf.count()).toBe(0);
+			expect(item.getAttribute("data-variant")).toBe("default");
 
 			dispose(group);
 			const before = item.outerHTML;
 
 			raf.flush();
+			await settle();
 
 			expect(item.outerHTML).toBe(before);
 		} finally {

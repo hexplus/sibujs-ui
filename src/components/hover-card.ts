@@ -7,7 +7,7 @@ import {
 } from "sibujs";
 import { bindControlled } from "../lib/controlled";
 import { deferOwned, nodeOwner, ownedEffect } from "../lib/lifecycle";
-import { cn } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import {
 	type BaseProps,
 	type ElementWithContext,
@@ -166,6 +166,36 @@ export function HoverCardTrigger(
 	return el;
 }
 
+/**
+ * Inline placement for the content, as in Radix: `side` picks the edge of
+ * the trigger the content sits against, and `align` positions it along that
+ * edge (start / center / end of the trigger's width for top and bottom, of
+ * its height for left and right).
+ */
+function placementStyle(
+	side: "top" | "right" | "bottom" | "left",
+	align: "start" | "center" | "end",
+	sideOffset: number,
+): Record<string, string> {
+	const offset = `calc(100% + ${sideOffset}px)`;
+	const style: Record<string, string> = {};
+	if (side === "bottom") style.top = offset;
+	else if (side === "top") style.bottom = offset;
+	else if (side === "left") style.right = offset;
+	else style.left = offset;
+
+	const vertical = side === "left" || side === "right";
+	const start = vertical ? "top" : "left";
+	const end = vertical ? "bottom" : "right";
+	if (align === "start") style[start] = "0";
+	else if (align === "end") style[end] = "0";
+	else {
+		style[start] = "50%";
+		style.transform = vertical ? "translateY(-50%)" : "translateX(-50%)";
+	}
+	return style;
+}
+
 export interface HoverCardContentProps extends BaseProps {
 	align?: "start" | "center" | "end";
 	side?: "top" | "right" | "bottom" | "left";
@@ -199,22 +229,14 @@ export function HoverCardContent(
 		// on the first paint — prevents a FOUC flash on mount.
 		"data-state": "closed",
 		role: "dialog",
-		class: cn(
+		class: cnReactive(
 			"z-50 w-64 origin-(--radix-hover-card-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
 			className,
 		),
 		style: {
 			position: "absolute",
 			display: "none",
-			...(side === "bottom" ? { top: `calc(100% + ${sideOffset}px)` } : {}),
-			...(side === "top" ? { bottom: `calc(100% + ${sideOffset}px)` } : {}),
-			...(side === "left" ? { right: `calc(100% + ${sideOffset}px)` } : {}),
-			...(side === "right" ? { left: `calc(100% + ${sideOffset}px)` } : {}),
-			...(align === "center"
-				? { left: "50%", transform: "translateX(-50%)" }
-				: {}),
-			...(align === "start" ? { left: "0" } : {}),
-			...(align === "end" ? { right: "0" } : {}),
+			...placementStyle(side, align, sideOffset),
 		} as Record<string, string>,
 		nodes,
 		on: {

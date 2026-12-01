@@ -15,7 +15,8 @@
 //   - ToggleGroupItem scheduled its styling with `requestAnimationFrame`.
 //
 // Each now uses an equivalent the server DOM has (the reflected content
-// attribute, `replaceChildren()`, a microtask instead of a frame), and the
+// attribute, `replaceChildren()`, styling applied synchronously by the group
+// instead of in a frame), and the
 // server markup carries the state the browser starts from.
 //
 // `renderToStringAsync` and the server DOM arrived in SibuJS 4.14, so the CI

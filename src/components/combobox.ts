@@ -1,5 +1,6 @@
 import {
 	button as buttonTag,
+	dispose,
 	div,
 	input as inputTag,
 	type NodeChildren,
@@ -46,7 +47,37 @@ export interface ComboboxProps extends BaseProps {
 	defaultValue?: string | string[];
 	onValueChange?: (value: string | string[]) => void;
 	multiple?: boolean;
+	/**
+	 * Disables the whole combobox: it no longer opens, and selecting an item,
+	 * the clear button and the chip remove buttons do nothing, even in a list
+	 * that is already open. The root gets `data-disabled`, the input and the
+	 * items `aria-disabled="true"`, and the clear and chip remove buttons are
+	 * disabled.
+	 */
 	disabled?: boolean;
+}
+
+/** The controls of a Combobox a root `disabled` disables. */
+const COMBOBOX_CONTROLS =
+	"[data-slot=combobox-input], [data-slot=combobox-chip-input], [data-slot=combobox-trigger], [data-slot=combobox-trigger-icon], [data-slot=combobox-clear], [data-slot=combobox-chip-remove]";
+
+/**
+ * Disable the inputs and buttons already inside `root` (not those of a nested
+ * Combobox). ComboboxInput's chevron button is found through its icon.
+ */
+function disableOwnControls(root: HTMLElement): void {
+	for (const node of Array.from(root.querySelectorAll(COMBOBOX_CONTROLS))) {
+		const control = node.matches("[data-slot=combobox-trigger-icon]")
+			? node.closest("button")
+			: node;
+		if (
+			!control ||
+			control.parentElement?.closest("[data-slot=combobox]") !== root
+		)
+			continue;
+		control.setAttribute("disabled", "");
+		if (control.matches("input")) control.setAttribute("aria-disabled", "true");
+	}
 }
 
 export function Combobox(
@@ -87,10 +118,16 @@ export function Combobox(
 	const el = div({
 		"data-slot": "combobox",
 		"data-state": () => (isOpen() ? "open" : "closed"),
+		"data-disabled": disabled ? "" : undefined,
 		class: cnReactive("relative", className),
 		nodes,
 		...rest,
 	}) as HTMLElement;
+
+	// Disabled while the tree is still being built, not only in the deferred
+	// setup of each part: a synchronous server render serializes before that
+	// microtask runs.
+	if (disabled) disableOwnControls(el);
 
 	// The controlled-prop subscriptions die with this element.
 	nodeOwner(el).add(stopControlled);
@@ -133,6 +170,7 @@ export function Combobox(
 	};
 
 	const selectCb = (value: string) => {
+		if (disabled) return;
 		if (multiple) {
 			const cur = selectedList();
 			const next = cur.includes(value)
@@ -145,20 +183,33 @@ export function Combobox(
 		}
 	};
 
+	/** Explicit `label` props of mounted items, keyed by the item element. */
+	const explicitLabels = new WeakMap<HTMLElement, string>();
+
 	/**
-	 * Look up an item's visible label. Reactive on the registry, so a label
-	 * shown before its item mounted is corrected once it does. A map lookup
-	 * rather than a scan of every item, and no selector is built from the
-	 * value, since item values are arbitrary strings.
+	 * Look up an item's label: its `label` prop, else the text of its first
+	 * child that has text, so secondary content in the item (a region next to
+	 * a country name, say) does not end up in the input. Reactive on the
+	 * registry, so a label shown before its item mounted is corrected once it
+	 * does. A map lookup rather than a scan of every item, and no selector is
+	 * built from the value, since item values are arbitrary strings.
 	 */
-	const getItemLabel = (value: string): string =>
-		itemLabels.label(value)?.textContent?.trim() || value;
+	const getItemLabel = (value: string): string => {
+		const item = itemLabels.label(value);
+		if (!item) return value;
+		// An explicit label wins even when empty: `label: ""` shows nothing.
+		const explicit = explicitLabels.get(item);
+		if (explicit !== undefined) return explicit;
+		return itemText(item) || value;
+	};
 
 	const clearCb = () => {
+		if (disabled) return;
 		commitValue(multiple ? [] : "");
 	};
 
 	const removeChip = (value: string) => {
+		if (disabled) return;
 		commitValue(selectedList().filter((v: string) => v !== value));
 	};
 
@@ -231,6 +282,7 @@ export function Combobox(
 		selectedList,
 		highlightedIndex,
 		multiple,
+		disabled: !!disabled,
 		open: openCb,
 		close: closeCb,
 		toggle: toggleCb,
@@ -243,14 +295,22 @@ export function Combobox(
 		getVisibleItems,
 		getItemLabel,
 		/**
-		 * Register a mounted item. Its label is read from the DOM, so a change
-		 * to the item's content (a translated label switching locale, say)
-		 * re-derives the labels shown for the current value. Mutations inside
-		 * `ignore` — the check indicator, rewritten on every selection — are
-		 * not label changes.
+		 * Register a mounted item. Without an explicit `label` its label is
+		 * read from the DOM, so a change to the item's content (a translated
+		 * label switching locale, say) re-derives the labels shown for the
+		 * current value. Mutations inside `ignore` (the check indicator,
+		 * rewritten on every selection) are not label changes.
 		 */
-		registerItem: (value: string, item: HTMLElement, ignore: Node) =>
-			itemLabels.register(value, item, ignore),
+		registerItem: (
+			value: string,
+			item: HTMLElement,
+			ignore: Node,
+			label?: string,
+		) => {
+			if (label !== undefined) explicitLabels.set(item, label);
+			else explicitLabels.delete(item);
+			return itemLabels.register(value, item, ignore);
+		},
 		setHighlightedIndex: (idx: number) => {
 			setHighlightedIndex(idx);
 			updateHighlight();
@@ -305,6 +365,26 @@ export function Combobox(
 	});
 
 	return el;
+}
+
+/**
+ * The label text of an item without an explicit `label`: the text of its
+ * first child node that has any (the check indicator has none). Falls back
+ * to the whole text content when the item is a single text run.
+ */
+function itemText(item: HTMLElement): string {
+	for (const child of Array.from(item.childNodes)) {
+		// Comments (a reactive child's anchor) carry no visible text.
+		if (child.nodeType !== 1 && child.nodeType !== 3) continue;
+		if (
+			child.nodeType === 1 &&
+			(child as Element).getAttribute("data-slot") === "combobox-item-indicator"
+		)
+			continue;
+		const text = child.textContent?.trim();
+		if (text) return text;
+	}
+	return item.textContent?.trim() ?? "";
 }
 
 // ── ComboboxValue ────────────────────────────────────────────────────────────
@@ -390,7 +470,7 @@ export function ComboboxClear(
 ): HTMLElement {
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { class: className, on, ...rest } = props;
-	return InputGroupButton(
+	const el = InputGroupButton(
 		{
 			"data-slot": "combobox-clear",
 			variant: "ghost",
@@ -410,6 +490,15 @@ export function ComboboxClear(
 		},
 		[XIcon({ class: "pointer-events-none size-4" }) as unknown as Node],
 	) as HTMLElement;
+
+	// A disabled Combobox disables its clear button too.
+	deferOwned(el, () => {
+		const comboEl = el.closest("[data-slot=combobox]");
+		if ((comboEl as ElementWithContext | null)?.__combobox?.disabled)
+			(el as HTMLButtonElement).disabled = true;
+	});
+
+	return el;
 }
 
 // ── ComboboxInput ────────────────────────────────────────────────────────────
@@ -418,6 +507,11 @@ export interface ComboboxInputProps extends BaseProps {
 	placeholder?: string;
 	disabled?: boolean;
 	showTrigger?: boolean;
+	/**
+	 * Render a clear button while there is a value. The chevron trigger is
+	 * hidden while the clear button is shown and comes back once the value is
+	 * cleared.
+	 */
 	showClear?: boolean;
 }
 
@@ -451,9 +545,10 @@ export function ComboboxInput(
 	}) as HTMLInputElement;
 
 	const addonChildren: Node[] = [];
+	let triggerBtn: HTMLElement | null = null;
 
 	if (showTrigger) {
-		const triggerBtn = InputGroupButton(
+		triggerBtn = InputGroupButton(
 			{
 				size: "icon-xs",
 				variant: "ghost",
@@ -473,34 +568,32 @@ export function ComboboxInput(
 
 		// Trigger click toggles combobox
 		triggerBtn.addEventListener("click", () => {
-			const comboEl = triggerBtn.closest("[data-slot=combobox]");
+			const comboEl = triggerBtn?.closest("[data-slot=combobox]");
 			if (comboEl) (comboEl as ElementWithContext).__combobox?.toggle();
 			inputEl.focus();
 		});
 	}
 
-	if (showClear) {
-		addonChildren.push(ComboboxClear({ disabled }) as Node);
-	}
+	// Mounted only while there is a value (see the effect below); the
+	// chevron hides itself while it is present.
+	const clearBtn = showClear ? ComboboxClear({ disabled }) : null;
 
 	// Forward aria-invalid to InputGroup wrapper so border styling applies
 	const ariaInvalid = (rest as Record<string, unknown>)["aria-invalid"];
+
+	const addon = InputGroupAddon(
+		{
+			align: "inline-end",
+		},
+		addonChildren,
+	) as HTMLElement;
 
 	const wrapper = InputGroup(
 		{
 			class: cnReactive("w-auto", className),
 			...(ariaInvalid ? { "aria-invalid": ariaInvalid } : {}),
 		},
-		[
-			inputEl,
-			InputGroupAddon(
-				{
-					align: "inline-end",
-				},
-				addonChildren,
-			),
-			...toChildren(nodes),
-		],
+		[inputEl, addon, ...toChildren(nodes)],
 	) as HTMLElement;
 
 	// Wire input events to combobox context
@@ -510,8 +603,37 @@ export function ComboboxInput(
 		const ctx = (comboEl as ElementWithContext).__combobox;
 		if (!ctx) return;
 
+		// A disabled Combobox disables its input and the input's buttons. The
+		// attribute (not just the property) so a server render carries it too.
+		if (ctx.disabled) {
+			inputEl.setAttribute("disabled", "");
+			inputEl.setAttribute("aria-disabled", "true");
+			if (triggerBtn) (triggerBtn as HTMLButtonElement).disabled = true;
+			if (clearBtn) (clearBtn as HTMLButtonElement).disabled = true;
+		}
+
+		// The clear button is present only while there is a value.
+		if (clearBtn) {
+			ownedEffect(
+				wrapper,
+				() => {
+					const hasValue = ctx.selectedList().length > 0;
+					if (hasValue && clearBtn.parentNode !== addon) {
+						addon.appendChild(clearBtn);
+					} else if (!hasValue && clearBtn.parentNode === addon) {
+						clearBtn.remove();
+					}
+				},
+				{ server: true },
+			);
+			// While unmounted it is outside the wrapper's subtree, which
+			// dispose() walks, so release it explicitly.
+			nodeOwner(wrapper).add(() => dispose(clearBtn));
+		}
+
 		// On typing, filter items and open if closed
 		inputEl.addEventListener("input", () => {
+			if (ctx.disabled) return;
 			ctx.setQuery(inputEl.value);
 			ctx.filter();
 			if (!ctx.isOpen()) ctx.open();
@@ -519,6 +641,7 @@ export function ComboboxInput(
 
 		// On focus, open dropdown and select input text for easy re-search
 		inputEl.addEventListener("focus", () => {
+			if (ctx.disabled) return;
 			if (!ctx.isOpen()) ctx.open();
 			inputEl.select();
 		});
@@ -707,6 +830,12 @@ export function ComboboxList(
 
 export interface ComboboxItemProps extends BaseProps {
 	value: string;
+	/**
+	 * The text shown in the input and in ComboboxValue when this item is
+	 * selected. Defaults to the text of the item's first child that has text,
+	 * so extra content after it (a secondary line, a badge) is not copied.
+	 */
+	label?: string;
 	disabled?: boolean;
 	onSelect?: (value: string) => void;
 }
@@ -719,6 +848,7 @@ export function ComboboxItem(
 	const {
 		class: className,
 		value,
+		label,
 		disabled,
 		onSelect,
 		nodes,
@@ -752,7 +882,10 @@ export function ComboboxItem(
 	el.addEventListener("click", (ev: Event) => {
 		if (disabled) return;
 		const comboEl = el.closest("[data-slot=combobox]");
-		if (comboEl) (comboEl as ElementWithContext).__combobox?.select(value);
+		const ctx = (comboEl as ElementWithContext | null)?.__combobox;
+		// A disabled Combobox selects nothing, even from a list already open.
+		if (ctx?.disabled) return;
+		ctx?.select(value);
 		onSelect?.(value);
 		(on as Record<string, (ev: Event) => void>)?.click?.(ev);
 	});
@@ -775,7 +908,8 @@ export function ComboboxItem(
 		if (comboEl) {
 			const ctx = (comboEl as ElementWithContext).__combobox;
 			if (ctx) {
-				owner.add(ctx.registerItem(value, el, indicator));
+				owner.add(ctx.registerItem(value, el, indicator, label));
+				if (ctx.disabled) el.setAttribute("aria-disabled", "true");
 				ownedEffect(
 					el,
 					() => {
@@ -905,7 +1039,7 @@ export function ComboboxChip(
 	const chipNodes = [...toChildren(nodes)];
 
 	if (showRemove) {
-		const removeBtn = Button(
+		const removeBtn: HTMLElement = Button(
 			{
 				variant: "ghost",
 				size: "icon-xs",
@@ -923,8 +1057,14 @@ export function ComboboxChip(
 				},
 			},
 			[XIcon({ class: "pointer-events-none size-3" }) as unknown as Node],
-		) as Node;
+		) as HTMLElement;
 		chipNodes.push(removeBtn);
+		// A disabled Combobox disables the remove buttons of its chips.
+		deferOwned(removeBtn, () => {
+			const comboEl = removeBtn.closest("[data-slot=combobox]");
+			if ((comboEl as ElementWithContext | null)?.__combobox?.disabled)
+				(removeBtn as HTMLButtonElement).disabled = true;
+		});
 	}
 
 	return div(
@@ -967,12 +1107,18 @@ export function ComboboxChipsInput(
 		if (comboEl) {
 			const ctx = (comboEl as ElementWithContext).__combobox;
 			if (ctx) {
+				if (ctx.disabled) {
+					inputEl.setAttribute("disabled", "");
+					inputEl.setAttribute("aria-disabled", "true");
+				}
 				inputEl.addEventListener("input", () => {
+					if (ctx.disabled) return;
 					ctx.setQuery((inputEl as HTMLInputElement).value);
 					ctx.filter();
 					if (!ctx.isOpen()) ctx.open();
 				});
 				inputEl.addEventListener("focus", () => {
+					if (ctx.disabled) return;
 					if (!ctx.isOpen()) ctx.open();
 				});
 				// Hide placeholder when chips are present
