@@ -118,10 +118,24 @@ export function Carousel(
 		return out.sort((a, b) => a - b);
 	};
 
+	/**
+	 * Where a smooth scroll started by the buttons or keys is heading, until
+	 * it gets there (or stops). A click before then steps on from this target
+	 * rather than from the current position, which has barely moved, so rapid
+	 * clicks advance one slide each.
+	 */
+	let pending: number | null = null;
+	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+	const clearPending = () => {
+		pending = null;
+		clearTimeout(pendingTimer);
+	};
+
 	function updateScrollState() {
 		const vp = getViewport();
 		if (!vp) return;
 		const pos = scrollPos(vp);
+		if (pending !== null && Math.abs(pos - pending) <= 1) clearPending();
 		const max = maxScroll(vp);
 		const wraps = loop && max > 1;
 		setCanScrollPrev(wraps || pos > 1);
@@ -130,6 +144,11 @@ export function Carousel(
 
 	const scrollToPos = (vp: HTMLElement, target: number) => {
 		if (typeof vp.scrollTo === "function") {
+			pending = target;
+			clearTimeout(pendingTimer);
+			// A scroll the user interrupts never arrives; `scrollend` clears it
+			// too, and this covers browsers without that event.
+			pendingTimer = setTimeout(clearPending, 1000);
 			vp.scrollTo({
 				[isVertical ? "top" : "left"]: target,
 				behavior: "smooth",
@@ -146,7 +165,7 @@ export function Carousel(
 		if (!vp) return;
 		const positions = snapPositions(vp);
 		if (positions.length === 0) return;
-		const pos = scrollPos(vp);
+		const pos = pending ?? scrollPos(vp);
 		let target =
 			dir > 0
 				? positions.find((p) => p > pos + 1)
@@ -168,6 +187,11 @@ export function Carousel(
 		scrollPrev: () => scrollBySlide(-1),
 		scrollNext: () => scrollBySlide(1),
 		updateScrollState,
+		/** A scroll came to rest: drop any pending target and refresh. */
+		scrollEnded: () => {
+			clearPending();
+			updateScrollState();
+		},
 	};
 
 	// Keyboard navigation
@@ -236,10 +260,21 @@ export function CarouselContent(
 		}
 		const update = () => ctx?.updateScrollState?.();
 		owner.listen(viewport, "scroll", update, { passive: true });
+		owner.listen(viewport, "scrollend", () => ctx?.scrollEnded?.(), {
+			passive: true,
+		});
+		// The scroll range changes when the viewport or the track resizes, and
+		// when slides are added or removed (which need not resize either).
 		if (typeof ResizeObserver === "function") {
 			const ro = new ResizeObserver(update);
 			ro.observe(viewport);
+			ro.observe(content);
 			owner.observer(ro);
+		}
+		if (typeof MutationObserver === "function") {
+			const mo = new MutationObserver(update);
+			mo.observe(content, { childList: true });
+			owner.observer(mo);
 		}
 		update();
 		// Once layout has settled (images, fonts), check again.

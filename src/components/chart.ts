@@ -210,17 +210,19 @@ export function ChartTooltipContent(
 	const nestLabel = items.length === 1 && indicator !== "dot";
 
 	const labelRow = (config: ChartConfig): HTMLElement | null => {
-		if (hideLabel || !payload.length) return null;
-		const [item] = payload;
-		const key = `${labelKey || item?.dataKey || item?.name || "value"}`;
+		// The first visible series names the row; a hidden one never does.
+		if (hideLabel || !items.length) return null;
+		const [item] = items;
+		const key = `${labelKey || item.dataKey || item.name || "value"}`;
 		const itemConfig = payloadConfig(config, item, key);
+		// A numeric label (a year, or 0) is as valid as a string one.
 		const value =
-			!labelKey && typeof label === "string"
-				? config[label]?.label || label
+			!labelKey && label != null
+				? config[String(label)]?.label || label
 				: itemConfig?.label;
 		const content = labelFormatter
 			? labelFormatter(value, payload)
-			: value
+			: value != null && value !== ""
 				? String(value)
 				: null;
 		if (content == null) return null;

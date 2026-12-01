@@ -6,7 +6,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [1.11.1] - 2026-12-01
 
 ### Upgrade notes
 
@@ -23,9 +23,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed: components A to I
 
-- Combobox: `disabled` also blocks selecting from an open list, the clear
-  button and chip removal, shown through `data-disabled`, `aria-disabled` and
-  disabled buttons.
+- Combobox: `disabled` also blocks selecting from an open list, typing, the
+  clear button and chip removal; the input (or chips input) is natively
+  disabled, shown through `data-disabled`, `aria-disabled` and disabled
+  buttons.
 - Combobox: with `showClear`, the clear button appears only while there is a
   value, and the chevron comes back once the value is cleared.
 - Combobox: the label shown in the input and in `ComboboxValue` is the item's
@@ -34,11 +35,13 @@ This project follows [Semantic Versioning](https://semver.org/).
 - ChartTooltipContent: new `payload`, `label`, `labelFormatter`, `labelClass`,
   `formatter`, `color` and `config` props render rows as shadcn does, so
   `hideLabel`, `hideIndicator`, `indicator`, `nameKey` and `labelKey` take
-  effect and are no longer written as HTML attributes. New `ChartTooltipItem`
-  type.
+  effect and are no longer written as HTML attributes. A numeric `label`
+  (`2027`, `0`) is shown, and the label row follows the first visible series,
+  never a hidden (`type: "none"`) one. New `ChartTooltipItem` type.
 - Carousel: native scrolling with snap points, so touch and trackpad swipes
-  work; the prev/next disabled state follows the real scroll position;
-  `opts.align` and `opts.loop` take effect.
+  work; the prev/next disabled state follows the real scroll position and is
+  rechecked when slides are added or removed; rapid prev/next clicks advance
+  one slide each; `opts.align` and `opts.loop` take effect.
 - ContextMenu: a sub-menu stays open while the pointer moves from its trigger
   into it.
 - DropdownMenu: pressing an item in a sub-menu no longer closes the whole menu

@@ -572,8 +572,10 @@ export function ComboboxInput(
 		const ctx = (comboEl as ElementWithContext).__combobox;
 		if (!ctx) return;
 
-		// A disabled Combobox disables its input's buttons and marks the input.
+		// A disabled Combobox disables its input and the input's buttons. The
+		// attribute (not just the property) so a server render carries it too.
 		if (ctx.disabled) {
+			inputEl.setAttribute("disabled", "");
 			inputEl.setAttribute("aria-disabled", "true");
 			if (triggerBtn) (triggerBtn as HTMLButtonElement).disabled = true;
 			if (clearBtn) (clearBtn as HTMLButtonElement).disabled = true;
@@ -600,6 +602,7 @@ export function ComboboxInput(
 
 		// On typing, filter items and open if closed
 		inputEl.addEventListener("input", () => {
+			if (ctx.disabled) return;
 			ctx.setQuery(inputEl.value);
 			ctx.filter();
 			if (!ctx.isOpen()) ctx.open();
@@ -607,6 +610,7 @@ export function ComboboxInput(
 
 		// On focus, open dropdown and select input text for easy re-search
 		inputEl.addEventListener("focus", () => {
+			if (ctx.disabled) return;
 			if (!ctx.isOpen()) ctx.open();
 			inputEl.select();
 		});
@@ -1072,13 +1076,18 @@ export function ComboboxChipsInput(
 		if (comboEl) {
 			const ctx = (comboEl as ElementWithContext).__combobox;
 			if (ctx) {
-				if (ctx.disabled) inputEl.setAttribute("aria-disabled", "true");
+				if (ctx.disabled) {
+					inputEl.setAttribute("disabled", "");
+					inputEl.setAttribute("aria-disabled", "true");
+				}
 				inputEl.addEventListener("input", () => {
+					if (ctx.disabled) return;
 					ctx.setQuery((inputEl as HTMLInputElement).value);
 					ctx.filter();
 					if (!ctx.isOpen()) ctx.open();
 				});
 				inputEl.addEventListener("focus", () => {
+					if (ctx.disabled) return;
 					if (!ctx.isOpen()) ctx.open();
 				});
 				// Hide placeholder when chips are present
