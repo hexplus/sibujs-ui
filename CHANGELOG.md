@@ -8,6 +8,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [1.11.1] - 2026-12-01
 
+### Changed: built and tested against sibujs 5.0.1
+
+The development dependency and lockfile move to sibujs 5.0.1, so the suite,
+type-check and build run against it. The peer range is unchanged
+(`sibujs >=3.2.0 <6.0.0`); no component needs 5.0.1.
+
 ### Upgrade notes
 
 - No API removals; new optional props only (Combobox item `label`,
