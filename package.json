@@ -87,7 +87,7 @@
     "esbuild": "^0.28.2",
     "jsdom": "^25.0.0",
     "lucide": "^1.7.0",
-    "sibujs": "^5.0.0",
+    "sibujs": "^5.0.1",
     "tailwindcss": "^4.3.3",
     "tsup": "^8.5.1",
     "typescript": "^5.8.3",
