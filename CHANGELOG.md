@@ -6,6 +6,16 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.11.2] - 2026-12-03
+
+### Changed: built and tested against sibujs 5.0.2
+
+The development dependency and lockfile move to sibujs 5.0.2, so the suite,
+type-check and build run against it. The components are unchanged, and so is
+the peer range (`sibujs >=3.2.0 <6.0.0`); no component needs 5.0.2.
+
+---
+
 ## [1.11.1] - 2026-12-01
 
 ### Changed: built and tested against sibujs 5.0.1
