@@ -1,6 +1,6 @@
 {
   "name": "sibujs-ui",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "UI components for SibuJS — Tailwind-styled, signal-driven, zero VDOM.",
   "keywords": [
     "sibujs",
@@ -87,7 +87,7 @@
     "esbuild": "^0.28.2",
     "jsdom": "^25.0.0",
     "lucide": "^1.7.0",
-    "sibujs": "^5.0.2",
+    "sibujs": "^5.0.3",
     "tailwindcss": "^4.3.3",
     "tsup": "^8.5.1",
     "typescript": "^5.8.3",
