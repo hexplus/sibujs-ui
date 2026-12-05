@@ -6,6 +6,28 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `base.css` defines every enter/exit utility the components use. `fade-in`,
+  `fade-out`, `fade-in-80`, `zoom-in-90` and `slide-in-from-bottom-full` were
+  missing, so the navigation menu viewport and indicator and the toast enter
+  animation only worked with the separate `tw-animate-css` package, which
+  sibujs-ui does not depend on. The README setup no longer imports
+  `tw-animate-css`: `base.css` is all the components need.
+
+### Added
+
+- `readDirection(el)`, which reads the closest `[dir]` (or `"ltr"`).
+
+### Deprecated
+
+- `useDirection` is now an alias of `readDirection`, and will be removed in the
+  next major version.
+
+---
+
 ## [1.11.3] - 2026-12-04
 
 ### Changed: built and tested against sibujs 5.0.3

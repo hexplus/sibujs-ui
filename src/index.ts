@@ -223,7 +223,11 @@ export {
 } from "./components/dialog";
 export type { DirectionProviderProps } from "./components/direction";
 // Direction
-export { DirectionProvider, useDirection } from "./components/direction";
+export {
+	DirectionProvider,
+	readDirection,
+	useDirection,
+} from "./components/direction";
 export type { DrawerContentProps, DrawerProps } from "./components/drawer";
 // Drawer
 export {

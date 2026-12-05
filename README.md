@@ -126,7 +126,6 @@ For the npm package, add the required theme CSS to your project's stylesheet
 
 ```css
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "sibujs-ui/themes/base.css";
 @import "sibujs-ui/themes/default.css";
 ```
