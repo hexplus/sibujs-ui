@@ -27,6 +27,11 @@
  * and their opacity modifiers (`ring-ring/50`) are read from
  * `src/components/*.ts`, and the outline color from `base.css`, and a
  * translucent color is composited over each surface before it is measured.
+ *
+ * Opacity is the token's own alpha (`oklch(0 0 0 / 10%)`) times the utility's
+ * modifier (`/50`), as Tailwind's `color-mix(in oklab, var(--x) 50%,
+ * transparent)` gives. A translucent surface is first composited over
+ * `--background`.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -225,16 +230,20 @@ export function resolveTheme(file) {
 // ---------------------------------------------------------------------------
 
 /**
- * Parse `oklch(L C H)` or `oklch(L C H / A)`. L may be a number or a percent.
+ * Parse `oklch(L C H)` or `oklch(L C H / A)`. L and A may be a number or a
+ * percent (`/ 0.5` and `/ 50%` are the same); a missing A is 1 (opaque) and an
+ * explicit 0 stays 0. A is clamped to 0..1, as CSS does. The hue may carry
+ * `deg` or a sign.
  *
  * @param {string} value
  * @returns {{ l: number; c: number; h: number; alpha: number } | null}
  */
 export function parseOklch(value) {
-	const m = /^oklch\(\s*([\d.]+%?)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/.exec(value.trim());
+	const m = /^oklch\(\s*([\d.]+%?)\s+([\d.]+)\s+(-?[\d.]+)(?:deg)?\s*(?:\/\s*([\d.]+%?)\s*)?\)$/.exec(value.trim());
 	if (!m) return null;
 	const num = (s) => (s.endsWith("%") ? Number.parseFloat(s) / 100 : Number.parseFloat(s));
-	return { l: num(m[1]), c: Number.parseFloat(m[2]), h: Number.parseFloat(m[3]), alpha: m[4] ? num(m[4]) : 1 };
+	const alpha = m[4] === undefined ? 1 : clamp01(num(m[4]));
+	return { l: num(m[1]), c: Number.parseFloat(m[2]), h: Number.parseFloat(m[3]), alpha };
 }
 
 /** OKLCH -> linear sRGB, unclipped. */
@@ -264,25 +273,27 @@ export function inSrgbGamut(color) {
 /** Relative luminance from linear sRGB channels. */
 const luminanceOf = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
+/** The opacity of a parsed color: its alpha, 1 when it has none. */
+const opacityOf = (color) => (color.alpha === undefined ? 1 : color.alpha);
+
 /**
- * Relative luminance of `fg` drawn over `bg`, on an sRGB display (`clip`) or
- * with the color's true luminance (`!clip`). A translucent `fg` is composited
- * over `bg` in gamma-encoded sRGB, the way browsers blend.
+ * Linear sRGB channels of a color, clipped to the sRGB gamut (what an sRGB
+ * display shows) or not (the color's true luminance).
  */
-function layered(fg, bg, alpha, clip) {
-	const lin = (c) => {
-		const v = oklchToLinearSrgb(c);
-		return clip ? v.map(clamp01) : v;
-	};
-	const top = lin(fg);
-	if (alpha >= 1) return luminanceOf(top);
-	const under = lin(bg);
-	const mixed = top.map((t, i) => {
-		const te = encode(clamp01(t));
-		const ue = encode(clamp01(under[i]));
-		return decode(te * alpha + ue * (1 - alpha));
-	});
-	return luminanceOf(mixed);
+function linear(color, clip) {
+	const v = oklchToLinearSrgb(color);
+	return clip ? v.map(clamp01) : v;
+}
+
+/**
+ * `top` at `alpha` over the opaque `under` (linear sRGB channels), blended in
+ * gamma-encoded sRGB, the way browsers blend. The one compositing step every
+ * measurement uses.
+ */
+function over(top, alpha, under) {
+	if (alpha >= 1) return top;
+	if (alpha <= 0) return under;
+	return top.map((t, i) => decode(encode(clamp01(t)) * alpha + encode(clamp01(under[i])) * (1 - alpha)));
 }
 
 /** WCAG 2 contrast ratio of two relative luminances. */
@@ -292,17 +303,28 @@ export function ratio(y1, y2) {
 }
 
 /**
- * Contrast of two OKLCH colors: the lower of the sRGB-display and true
- * luminance results.
+ * Contrast of `fg` drawn on `bg`, as rendered: the lower of the sRGB-display
+ * and true luminance results.
  *
- * @param {{ l: number; c: number; h: number }} fg
- * @param {{ l: number; c: number; h: number }} bg
- * @param {number} [alpha] opacity of `fg` over `bg`
+ * `fg` is drawn at its own alpha times `alpha` (a utility's opacity modifier).
+ * A translucent `bg` is first composited over `base`, which must be opaque.
+ *
+ * @param {{ l: number; c: number; h: number; alpha?: number }} fg
+ * @param {{ l: number; c: number; h: number; alpha?: number }} bg
+ * @param {number} [alpha] the utility's opacity modifier (`/50` is 0.5)
+ * @param {{ l: number; c: number; h: number; alpha?: number }} [base] what is under a translucent `bg`
  */
-export function contrast(fg, bg, alpha = 1) {
-	const clipped = ratio(layered(fg, bg, alpha, true), layered(bg, bg, 1, true));
-	const wide = ratio(layered(fg, bg, alpha, false), layered(bg, bg, 1, false));
-	return Math.min(clipped, wide);
+export function contrast(fg, bg, alpha = 1, base) {
+	const fgAlpha = opacityOf(fg) * clamp01(alpha);
+	const bgAlpha = opacityOf(bg);
+	if (bgAlpha < 1 && (!base || opacityOf(base) < 1)) {
+		throw new Error("a translucent background needs an opaque color under it to be measured");
+	}
+	const measure = (clip) => {
+		const surface = bgAlpha < 1 ? over(linear(bg, clip), bgAlpha, linear(base, clip)) : linear(bg, clip);
+		return ratio(luminanceOf(over(linear(fg, clip), fgAlpha, surface)), luminanceOf(surface));
+	};
+	return Math.min(measure(true), measure(false));
 }
 
 /**
@@ -311,20 +333,20 @@ export function contrast(fg, bg, alpha = 1) {
  *
  * @returns {string | null} the new `oklch(...)` value, or null if none exists
  */
-export function smallestFix(fg, bg, min, alpha = 1) {
+export function smallestFix(fg, bg, min, alpha = 1, base) {
 	const dir = bg.l > fg.l || (bg.l === fg.l && bg.l > 0.5) ? -1 : 1;
 	for (let step = 1; step <= 1000; step++) {
 		const l = Math.round((fg.l + dir * step * 0.001) * 1000) / 1000;
 		if (l < 0 || l > 1) break;
 		const next = { ...fg, l };
-		if (contrast(next, bg, alpha) >= min) return formatOklch(next);
+		if (contrast(next, bg, alpha, base) >= min) return formatOklch(next);
 	}
 	return null;
 }
 
-/** @param {{ l: number; c: number; h: number; alpha?: number }} c */
-export function formatOklch({ l, c, h }) {
-	return `oklch(${l} ${c} ${h})`;
+/** @param {{ l: number; c: number; h: number; alpha?: number }} color the alpha is kept when below 1 */
+export function formatOklch({ l, c, h, alpha }) {
+	return alpha === undefined || alpha >= 1 ? `oklch(${l} ${c} ${h})` : `oklch(${l} ${c} ${h} / ${+(alpha * 100).toFixed(3)}%)`;
 }
 
 // ---------------------------------------------------------------------------
@@ -343,16 +365,20 @@ export function themeFiles() {
  * `darkNested` rows appear only when a checked token differs between `.dark`
  * on <html> and `.dark` on a descendant.
  *
- * @param {{ indicators?: ReturnType<typeof focusIndicators> }} [options]
+ * @param {{ indicators?: ReturnType<typeof focusIndicators>; resolve?: typeof resolveTheme }} [options]
+ *   `resolve` gives the tokens of a theme file (tests pass their own).
+ * `alpha` is the utility's opacity modifier; `effectiveAlpha` is that times
+ * the foreground token's own alpha, the opacity actually drawn.
+ *
  * @returns {Array<{ file: string; mode: "light" | "dark" | "darkNested"; fg: string; bg: string;
- *   fgValue: string; bgValue: string; min: number; alpha: number; ratio: number;
- *   pass: boolean; use: string; fix: string | null }>}
+ *   fgValue: string; bgValue: string; min: number; alpha: number; effectiveAlpha: number; ratio: number;
+ *   pass: boolean; use: string; fix: string | null; error?: string }>}
  */
-export function checkAll({ indicators = focusIndicators() } = {}) {
+export function checkAll({ indicators = focusIndicators(), resolve = resolveTheme } = {}) {
 	const pairs = [...focusPairs(indicators), ...TEXT_PAIRS];
 	const rows = [];
 	for (const file of themeFiles()) {
-		const theme = resolveTheme(file);
+		const theme = resolve(file);
 		const tokenNames = pairs.flatMap((p) => [p.fg, p.bg]);
 		const nestedDiffers = tokenNames.some((t) => theme.dark[t] !== theme.darkNested[t]);
 		const modes = nestedDiffers ? ["light", "dark", "darkNested"] : ["light", "dark"];
@@ -369,6 +395,7 @@ export function checkAll({ indicators = focusIndicators() } = {}) {
 						mode,
 						...pair,
 						alpha: pair.alpha ?? 1,
+						effectiveAlpha: pair.alpha ?? 1,
 						fgValue: fgValue ?? "(missing)",
 						bgValue: bgValue ?? "(missing)",
 						ratio: 0,
@@ -378,18 +405,29 @@ export function checkAll({ indicators = focusIndicators() } = {}) {
 					continue;
 				}
 				const alpha = pair.alpha ?? 1;
-				const r = contrast(fg, bg, alpha);
-				const pass = r >= pair.min;
+				const effectiveAlpha = fg.alpha * alpha;
+				// A translucent surface lies on the page background.
+				const base = bg.alpha < 1 && pair.bg !== "--background" ? parseOklch(tokens["--background"] ?? "") : null;
+				let r = 0;
+				let error;
+				try {
+					r = contrast(fg, bg, alpha, base ?? undefined);
+				} catch (e) {
+					error = e instanceof Error ? e.message : String(e);
+				}
+				const pass = error === undefined && r >= pair.min;
 				rows.push({
 					file,
 					mode,
 					...pair,
 					alpha,
+					effectiveAlpha,
 					fgValue,
 					bgValue,
 					ratio: r,
 					pass,
-					fix: pass ? null : smallestFix(fg, bg, pair.min, alpha),
+					fix: pass || error ? null : smallestFix(fg, bg, pair.min, alpha, base ?? undefined),
+					...(error ? { error } : {}),
 				});
 			}
 		}
@@ -406,9 +444,10 @@ if (isMain) {
 	for (const row of rows) {
 		if (!row.pass) failures++;
 		const mark = row.pass ? "ok  " : "FAIL";
-		const extra = !row.pass && showFix && row.fix ? `  -> ${row.fix}` : "";
+		const extra = row.error ? `  (${row.error})` : !row.pass && showFix && row.fix ? `  -> ${row.fix}` : "";
+		const drawn = row.effectiveAlpha < 1 ? ` @${+row.effectiveAlpha.toFixed(4)}` : "";
 		console.log(
-			`${mark} ${row.file.padEnd(12)} ${row.mode.padEnd(5)} ${`${row.fg} on ${row.bg}${row.alpha < 1 ? ` @${row.alpha}` : ""}`.padEnd(42)} ${row.ratio.toFixed(2).padStart(5)} (min ${row.min})  ${row.fgValue}${extra}`,
+			`${mark} ${row.file.padEnd(12)} ${row.mode.padEnd(5)} ${`${row.fg} on ${row.bg}${drawn}`.padEnd(42)} ${row.ratio.toFixed(2).padStart(5)} (min ${row.min})  ${row.fgValue}${extra}`,
 		);
 	}
 	console.log(`\n${rows.length - failures}/${rows.length} pairs pass.`);

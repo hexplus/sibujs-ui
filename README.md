@@ -234,7 +234,8 @@ and `warning` variants of `Badge` and `Alert`, mapped to Tailwind colors in
 own token file instead of `default.css`, define those four as well.
 
 The shipped themes are checked for contrast in light and dark: every focus
-ring, measured as the components draw it (color and opacity), reaches 3:1 on
+ring, measured as the components draw it (color, the token's own alpha and
+the utility's opacity), reaches 3:1 on
 the surfaces it is drawn on (`--ring` on `--background`, `--card`,
 `--popover`, `--muted` and `--sidebar`; `--sidebar-ring` on `--sidebar`), and
 the success and warning text pairs 4.5:1. Run

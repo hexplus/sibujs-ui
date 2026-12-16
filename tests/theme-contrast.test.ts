@@ -32,6 +32,7 @@ import {
 	checkAll,
 	contrast,
 	focusIndicators,
+	formatOklch,
 	groupIndicators,
 	outlineColors,
 	parseOklch,
@@ -186,5 +187,117 @@ describe("focus indicators as rendered", () => {
 				expect(row?.pass, `${mode} --ring on ${bg}: ${row?.ratio}`).toBe(true);
 			}
 		}
+	});
+});
+
+describe("translucent colors: token alpha times utility opacity", () => {
+	// Expected values are derived here from the WCAG 2 / sRGB formulas, not
+	// from the checker. For a neutral `oklch(L 0 0)` the linear luminance is
+	// exactly L³ (the OKLab matrix rows sum to 1), and a browser blends two
+	// colors in gamma-encoded sRGB.
+	const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+	const wcag = (y1: number, y2: number) => (Math.max(y1, y2) + 0.05) / (Math.min(y1, y2) + 0.05);
+	/** Black drawn at opacity `a` over white: the encoded value is 1 - a. */
+	const blackOverWhite = (a: number) => wcag(decode(1 - a), 1);
+	/** White drawn at opacity `a` over black: the encoded value is a. */
+	const whiteOverBlack = (a: number) => wcag(decode(a), 0);
+
+	const white = color("oklch(1 0 0)");
+	const black = color("oklch(0 0 0)");
+
+	it("opaque black on white is 21:1 and fully transparent black is 1:1", () => {
+		expect(contrast(black, white)).toBeCloseTo(21, 2);
+		expect(contrast(color("oklch(0 0 0 / 0%)"), white)).toBeCloseTo(1, 6);
+	});
+
+	it("black at 10% on white is about 1.25:1, not 21:1 (the reported case)", () => {
+		const r = contrast(color("oklch(0 0 0 / 10%)"), white);
+		expect(r).toBeCloseTo(1.2539, 3);
+		expect(r).toBeCloseTo(blackOverWhite(0.1), 6);
+	});
+
+	it("black at 50% on white is about 3.98:1", () => {
+		const r = contrast(color("oklch(0 0 0 / 50%)"), white);
+		expect(r).toBeCloseTo(3.977, 2);
+		expect(r).toBeCloseTo(blackOverWhite(0.5), 6);
+	});
+
+	it("a 50% token under a /50 utility is drawn at 25%", () => {
+		const r = contrast(color("oklch(0 0 0 / 50%)"), white, 0.5);
+		expect(r).toBeCloseTo(blackOverWhite(0.25), 6);
+		expect(r).toBeCloseTo(contrast(color("oklch(0 0 0 / 25%)"), white), 9);
+	});
+
+	it("keeps an explicit zero, defaults a missing alpha to 1, and reads % and decimals alike", () => {
+		expect(parseOklch("oklch(0 0 0 / 0)")?.alpha).toBe(0);
+		expect(parseOklch("oklch(0 0 0 / 0%)")?.alpha).toBe(0);
+		expect(parseOklch("oklch(0 0 0)")?.alpha).toBe(1);
+		expect(parseOklch("oklch(0 0 0 / 0.5)")?.alpha).toBe(parseOklch("oklch(0 0 0 / 50%)")?.alpha);
+		expect(contrast(color("oklch(0 0 0 / 0.1)"), white)).toBe(contrast(color("oklch(0 0 0 / 10%)"), white));
+		// An explicit zero utility opacity draws nothing.
+		expect(contrast(black, white, 0)).toBeCloseTo(1, 6);
+		// Out-of-range alpha is clamped, as CSS does.
+		expect(parseOklch("oklch(0 0 0 / 150%)")?.alpha).toBe(1);
+	});
+
+	it("leaves opaque colors as before", () => {
+		for (const l of [0.647, 0.669, 0.708]) {
+			expect(contrast(color(`oklch(${l} 0 0)`), white)).toBeCloseTo(wcag(l ** 3, 1), 6);
+		}
+	});
+
+	it("measures a translucent color on a dark background too", () => {
+		const r = contrast(color("oklch(1 0 0 / 10%)"), black);
+		expect(r).toBeCloseTo(whiteOverBlack(0.1), 6);
+		expect(contrast(color("oklch(1 0 0 / 0.5)"), color("oklch(0 0 0)"))).toBeCloseTo(whiteOverBlack(0.5), 6);
+	});
+
+	it("composites a translucent surface over the color under it, and refuses to guess one", () => {
+		// White at 50% over black is the surface; black text on it.
+		const surface = color("oklch(1 0 0 / 50%)");
+		expect(contrast(black, surface, 1, black)).toBeCloseTo(wcag(0, decode(0.5)), 6);
+		expect(() => contrast(black, surface)).toThrow(/translucent background/);
+	});
+
+	it("keeps a token's alpha in a suggested fix", () => {
+		expect(formatOklch({ l: 0.5, c: 0, h: 0, alpha: 0.1 })).toBe("oklch(0.5 0 0 / 10%)");
+		expect(formatOklch({ l: 0.5, c: 0, h: 0, alpha: 1 })).toBe("oklch(0.5 0 0)");
+		// No lightness makes a 10% ring reach 3:1 on white.
+		expect(smallestFix(color("oklch(0.5 0 0 / 10%)"), white, 3)).toBeNull();
+	});
+
+	describe("the theme check fails on a translucent token", () => {
+		const withLightRing = (ring: string) => (file: string) => {
+			const theme = resolveTheme(file);
+			return { ...theme, light: { ...theme.light, "--ring": ring } };
+		};
+		const ringRows = (ring: string, classes: string) =>
+			checkAll({
+				indicators: groupIndicators(ringColors(classes).map((use) => ({ ...use, file: "fixture.ts" }))),
+				resolve: withLightRing(ring),
+			}).filter((r) => r.fg === "--ring" && r.mode === "light" && r.file === "default.css");
+
+		it("--ring: oklch(0 0 0 / 10%) fails at about 1.25:1 on --background", () => {
+			const rows = ringRows("oklch(0 0 0 / 10%)", '"focus-visible:ring-ring"');
+			const onPage = rows.find((r) => r.bg === "--background");
+			expect(onPage?.pass).toBe(false);
+			expect(onPage?.effectiveAlpha).toBeCloseTo(0.1, 9);
+			expect(onPage?.ratio).toBeCloseTo(blackOverWhite(0.1), 6);
+			expect(rows.every((r) => !r.pass)).toBe(true);
+		});
+
+		it("a 50% token under ring-ring/50 is checked at 25%", () => {
+			const rows = ringRows("oklch(0 0 0 / 50%)", '"focus-visible:ring-ring/50"');
+			const onPage = rows.find((r) => r.bg === "--background");
+			expect(onPage?.effectiveAlpha).toBeCloseTo(0.25, 9);
+			expect(onPage?.ratio).toBeCloseTo(blackOverWhite(0.25), 6);
+			expect(onPage?.pass).toBe(false);
+		});
+
+		it("an opaque token passes as before", () => {
+			const rows = ringRows("oklch(0.647 0 0)", '"focus-visible:ring-ring"');
+			expect(rows.length).toBeGreaterThan(0);
+			expect(rows.every((r) => r.pass && r.effectiveAlpha === 1)).toBe(true);
+		});
 	});
 });

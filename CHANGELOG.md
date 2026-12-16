@@ -163,8 +163,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   moved by the smallest lightness step that passes, with the same chroma and
   hue. `scripts/check-contrast.mjs` reads the ring colors and their opacity
   from the components and `base.css`, composites them over each surface they
-  are drawn on and fails on anything under 3:1; a test runs it on every theme
-  file.
+  are drawn on (at the token's own alpha times the utility's opacity, so
+  `oklch(0 0 0 / 10%)` counts as the 1.25:1 it renders, not 21:1) and fails on
+  anything under 3:1; a test runs it on every theme file.
 - `Switch` no longer uses `transition-all`: the track transitions only its
   colors, border and focus shadow, the thumb only its position, and neither
   animates when the user asks for reduced motion
