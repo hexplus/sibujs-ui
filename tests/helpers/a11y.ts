@@ -78,6 +78,47 @@ export function ownName(el: Element): string {
 }
 
 /**
+ * The accessible name of a control, in the order browsers compute it (the
+ * parts of the accessible-name algorithm these tests need): `aria-labelledby`
+ * (the referenced elements' text), then `aria-label`, then its exposed content
+ * (text, and the names of exposed descendants with `aria-label`), then
+ * `title`. Whitespace is collapsed; "" means unnamed.
+ */
+export function accessibleName(el: Element): string {
+	const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+	const ids = el.getAttribute("aria-labelledby")?.split(/\s+/).filter(Boolean) ?? [];
+	const byId = clean(ids.map((id) => el.ownerDocument.getElementById(id)?.textContent ?? "").join(" "));
+	if (byId) return byId;
+	const label = clean(el.getAttribute("aria-label") ?? "");
+	if (label) return label;
+	const parts: string[] = [];
+	const walk = (node: Node) => {
+		if (!isExposed(node)) return;
+		if (node.nodeType === Node.TEXT_NODE) {
+			parts.push(node.textContent ?? "");
+			return;
+		}
+		if (node !== el && node instanceof Element && node.getAttribute("aria-label")?.trim()) {
+			parts.push(node.getAttribute("aria-label") as string);
+			return;
+		}
+		for (const child of node.childNodes) walk(child);
+	};
+	walk(el);
+	const fromContent = clean(parts.join(" "));
+	if (fromContent) return fromContent;
+	return clean(el.getAttribute("title") ?? "");
+}
+
+/**
+ * WCAG 2.5.3 Label in Name: the visible text of a control is part of its
+ * accessible name (case-insensitive), so a speech user can say what they see.
+ */
+export function labelInName(visible: string, name: string): boolean {
+	return name.toLowerCase().includes(visible.replace(/\s+/g, " ").trim().toLowerCase());
+}
+
+/**
  * The elements under `root` (itself included) that are in the accessibility
  * tree with an explicit `role`, as `{ role, name }`: what a screen reader
  * finds when it lists the page's status regions, images, and so on.

@@ -40,7 +40,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   - `BreadcrumbEllipsis`: `label` (`"More"`). `PaginationEllipsis`: `label`
     (`"More pages"`).
   - `PaginationPrevious` / `PaginationNext`: `label`, the visible text
-    (`"Previous"` / `"Next"`).
+    (`"Previous"` / `"Next"`). A given `label` also names the link (and
+    follows a getter), so the name matches what it shows; an explicit
+    `"aria-label"` still wins, and without either the name stays
+    `"Go to previous page"` / `"Go to next page"`.
   - `CarouselPrevious` / `CarouselNext`: `label` (hidden text,
     `"Previous slide"` / `"Next slide"`).
   - `DialogContent` and `SheetContent`: `closeLabel`, the name of the X button

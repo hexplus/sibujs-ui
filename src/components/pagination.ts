@@ -88,13 +88,32 @@ export function PaginationLink(
 	}) as HTMLElement;
 }
 
+/**
+ * The accessible name of a previous/next link: the caller's `label` when one
+ * is given (so a translated link is named by the words it shows, and keeps a
+ * name below `sm`, where the text is hidden), else the English description.
+ * An empty label falls back too, so the link is never left unnamed. An
+ * explicit `"aria-label"` is spread after this and wins.
+ */
+function stepLinkName(
+	label: string | (() => string) | undefined,
+	fallback: string,
+): string | (() => string) {
+	if (label === undefined) return fallback;
+	return typeof label === "function"
+		? () => label() || fallback
+		: label || fallback;
+}
+
 export interface PaginationPreviousProps extends PaginationLinkProps {
 	/**
 	 * Visible text next to the arrow (hidden below the `sm` breakpoint).
 	 * Defaults to `"Previous"`; a getter (a translated label) stays reactive.
-	 * The link's accessible name is its `"aria-label"`, `"Go to previous page"`
-	 * by default: pass `"aria-label"` (string or getter) to translate it too.
-	 * Ignored when children are given: they replace the arrow and the text.
+	 * The link's accessible name is, in order: an explicit `"aria-label"`
+	 * (string or getter), this `label` when you give one (it follows a
+	 * getter), or `"Go to previous page"`.
+	 * Ignored when children are given: they replace the arrow and the text,
+	 * and the name is then `"aria-label"` or the English default.
 	 */
 	label?: string | (() => string);
 }
@@ -104,10 +123,13 @@ export function PaginationPrevious(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<PaginationPreviousProps>(first, second);
-	const { class: className, label = "Previous", nodes, ...rest } = props;
+	const { class: className, label, nodes, ...rest } = props;
 	return PaginationLink(
 		{
-			"aria-label": "Go to previous page",
+			"aria-label": stepLinkName(
+				nodes == null ? label : undefined,
+				"Go to previous page",
+			),
 			size: "default",
 			class: cnReactive("gap-1 px-2.5 sm:pl-2.5", className),
 			...rest,
@@ -118,7 +140,7 @@ export function PaginationPrevious(
 				{
 					class: "hidden sm:block",
 				},
-				label,
+				label ?? "Previous",
 			),
 		],
 	);
@@ -128,9 +150,11 @@ export interface PaginationNextProps extends PaginationLinkProps {
 	/**
 	 * Visible text next to the arrow (hidden below the `sm` breakpoint).
 	 * Defaults to `"Next"`; a getter (a translated label) stays reactive. The
-	 * link's accessible name is its `"aria-label"`, `"Go to next page"` by
-	 * default: pass `"aria-label"` (string or getter) to translate it too.
-	 * Ignored when children are given: they replace the arrow and the text.
+	 * link's accessible name is, in order: an explicit `"aria-label"` (string
+	 * or getter), this `label` when you give one (it follows a getter), or
+	 * `"Go to next page"`.
+	 * Ignored when children are given: they replace the arrow and the text,
+	 * and the name is then `"aria-label"` or the English default.
 	 */
 	label?: string | (() => string);
 }
@@ -140,10 +164,13 @@ export function PaginationNext(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<PaginationNextProps>(first, second);
-	const { class: className, label = "Next", nodes, ...rest } = props;
+	const { class: className, label, nodes, ...rest } = props;
 	return PaginationLink(
 		{
-			"aria-label": "Go to next page",
+			"aria-label": stepLinkName(
+				nodes == null ? label : undefined,
+				"Go to next page",
+			),
 			size: "default",
 			class: cnReactive("gap-1 px-2.5 sm:pr-2.5", className),
 			...rest,
@@ -153,7 +180,7 @@ export function PaginationNext(
 				{
 					class: "hidden sm:block",
 				},
-				label,
+				label ?? "Next",
 			),
 			ChevronRightIcon({ "aria-hidden": true }),
 		],
