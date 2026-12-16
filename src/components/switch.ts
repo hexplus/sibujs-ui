@@ -19,6 +19,15 @@ export interface SwitchProps extends BaseProps {
 	required?: boolean;
 }
 
+/**
+ * A toggle rendered as `<button role="switch">`, backed by a native checkbox
+ * for forms.
+ *
+ * The track transitions only its colors, border and focus shadow, and the
+ * thumb only its position; with `prefers-reduced-motion: reduce` neither
+ * animates (`motion-reduce:transition-none`). A `class` such as
+ * `transition-none` still overrides the track's transition.
+ */
 export function Switch(
 	first?: SwitchProps | NodeChildren,
 	second?: NodeChildren,
@@ -52,7 +61,7 @@ export function Switch(
 			"data-state": () => (isChecked() ? "checked" : "unchecked"),
 			disabled,
 			class: cnReactive(
-				"peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80",
+				"peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] outline-none motion-reduce:transition-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80",
 				className,
 			),
 			on: {
@@ -71,7 +80,7 @@ export function Switch(
 			span({
 				"data-slot": "switch-thumb",
 				class: cn(
-					"pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground",
+					"pointer-events-none block rounded-full bg-background ring-0 transition-transform motion-reduce:transition-none group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground",
 				),
 				"data-state": () => (isChecked() ? "checked" : "unchecked"),
 			}),

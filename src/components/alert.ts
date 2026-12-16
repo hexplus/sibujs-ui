@@ -11,6 +11,10 @@ export const alertVariants = cva(
 				default: "bg-card text-card-foreground",
 				destructive:
 					"bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+				success:
+					"bg-card text-success *:data-[slot=alert-description]:text-success/90 [&>svg]:text-current",
+				warning:
+					"bg-card text-warning *:data-[slot=alert-description]:text-warning/90 [&>svg]:text-current",
 			},
 		},
 		defaultVariants: {
@@ -19,10 +23,45 @@ export const alertVariants = cva(
 	},
 );
 
+/**
+ * Props for {@link Alert}.
+ *
+ * `variant` is `"default"`, `"destructive"`, `"success"` or `"warning"`.
+ * `success` and `warning` color the text with the `--success` / `--warning`
+ * tokens from `default.css` (light and dark); a theme of your own must define
+ * them.
+ */
 export interface AlertProps
 	extends BaseProps,
-		VariantProps<typeof alertVariants> {}
+		VariantProps<typeof alertVariants> {
+	/**
+	 * ARIA role of the root. Defaults to `"alert"`, an assertive live region:
+	 * screen readers interrupt to announce it, which suits an error the user
+	 * must act on now.
+	 *
+	 * For a message that updates while the user works (a sync or polling
+	 * status, a saved notice), pass `role: "status"`: a polite live region,
+	 * announced when the reader is idle. Any role you pass replaces the
+	 * default, as does every other attribute; `aria-live` and `aria-atomic`
+	 * can be passed the same way.
+	 *
+	 * A `status` region announces changes to content already in the page:
+	 * render the Alert first (it may start empty) and update its text. A
+	 * `status` Alert inserted together with its message may not be announced.
+	 */
+	role?: string | (() => string);
+}
 
+/**
+ * A callout for a message: `role="alert"` by default (see
+ * {@link AlertProps.role} for a polite `role: "status"` region).
+ *
+ * @example
+ * Alert({ variant: "success", role: "status" }, [
+ *   AlertTitle("Saved"),
+ *   AlertDescription("Your changes are synced."),
+ * ]);
+ */
 export function Alert(
 	first?: AlertProps | NodeChildren,
 	second?: NodeChildren,

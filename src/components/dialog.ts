@@ -140,6 +140,12 @@ export function DialogClose(
 
 export interface DialogContentProps extends BaseProps {
 	showCloseButton?: boolean;
+	/**
+	 * Accessible name of the close button (the X in the corner), rendered as
+	 * visually hidden text. Defaults to `"Close"`. A getter (a translated
+	 * label) stays reactive.
+	 */
+	closeLabel?: string | (() => string);
 }
 
 export function DialogContent(
@@ -147,7 +153,13 @@ export function DialogContent(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<DialogContentProps>(first, second);
-	const { class: className, showCloseButton = true, nodes, ...rest } = props;
+	const {
+		class: className,
+		showCloseButton = true,
+		closeLabel = "Close",
+		nodes,
+		...rest
+	} = props;
 
 	const dialogId = createId("dlg");
 	const titleId = `${dialogId}-title`;
@@ -182,7 +194,7 @@ export function DialogContent(
 						{
 							class: "sr-only",
 						},
-						"Close",
+						closeLabel,
 					),
 				],
 			)
@@ -379,6 +391,11 @@ export function DialogHeader(
 
 export interface DialogFooterProps extends BaseProps {
 	showCloseButton?: boolean;
+	/**
+	 * Text of the outline close button `showCloseButton` adds. Defaults to
+	 * `"Close"`. A getter (a translated label) stays reactive.
+	 */
+	closeLabel?: string | (() => string);
 }
 
 export function DialogFooter(
@@ -386,7 +403,13 @@ export function DialogFooter(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<DialogFooterProps>(first, second);
-	const { class: className, showCloseButton = false, nodes, ...rest } = props;
+	const {
+		class: className,
+		showCloseButton = false,
+		closeLabel = "Close",
+		nodes,
+		...rest
+	} = props;
 
 	const footerNodes = toChildren(nodes);
 	if (showCloseButton) {
@@ -394,7 +417,7 @@ export function DialogFooter(
 			{
 				variant: "outline",
 			},
-			"Close",
+			closeLabel,
 		);
 		closeBtn.addEventListener("click", () => {
 			const contentEl = closeBtn.closest("[data-slot=dialog-content]");

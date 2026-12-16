@@ -121,14 +121,56 @@ are documented in [docs/registry.md](docs/registry.md).
 
 ## Setup
 
-For the npm package, add the required theme CSS to your project's stylesheet
-(the copy-paste CLI does this for you):
+For the npm package, add the theme CSS and the class names of the components
+you use to your project's stylesheet (the copy-paste CLI does this for you):
 
 ```css
 @import "tailwindcss";
 @import "sibujs-ui/themes/base.css";
 @import "sibujs-ui/themes/default.css";
+
+/* One line per component module you import from sibujs-ui. */
+@import "sibujs-ui/sources/button.css";
+@import "sibujs-ui/sources/card.css";
+@import "sibujs-ui/sources/dialog.css";
 ```
+
+### Telling Tailwind where the classes are
+
+Tailwind generates CSS only for class names it finds in the files it scans,
+and it never scans `node_modules`. Importing a component from `sibujs-ui` in
+your code does not change that: `@tailwindcss/vite` scans files, it does not
+follow your imports into the package. Without a source for the component
+classes, the components render unstyled.
+
+Each `sibujs-ui/sources/<name>.css` holds one `@source inline("...")` with the
+class names of one component module and of everything it imports (`dialog.css`
+includes Button's, because the dialog uses it). The names are the registry
+names, in kebab case: `card.css` covers `Card`, `CardHeader`, `CardTitle` and
+the rest of the family, `alert-dialog.css` covers `AlertDialog…`,
+`native-select.css` covers `NativeSelect…`. `npx sibujs-ui list` lists the
+components. The files are generated from the components in every release, so they
+stay in step with the version you install.
+
+To include every component instead, point `@source` at the bundle. It is one
+line, and the CSS carries the utilities of all 56 components:
+
+```css
+@source "../node_modules/sibujs-ui/dist/index.js"; /* relative to this stylesheet */
+```
+
+Pointing `@source` at a single file inside `node_modules` does not narrow it:
+Tailwind then scans that file's whole folder, so
+`@source ".../dist/registry/button.json"` costs as much as the whole registry.
+
+Measured on a Vite 7 + `@tailwindcss/vite` 4.3 app that uses Button, Card,
+Badge, Input and Dialog (production build, CSS asset only):
+
+| Stylesheet setup | CSS | gzip |
+|---|---|---|
+| no source for the components (unstyled) | 6.8 KB | 2.1 KB |
+| `@source "../node_modules/sibujs-ui/dist"` or `.../dist/index.js` | 133.7 KB | 20.8 KB |
+| `@import "sibujs-ui/sources/<name>.css"` for the five modules | 29.5 KB | 5.9 KB |
 
 ## Usage
 
@@ -184,6 +226,18 @@ Import a color theme after the base CSS to override the primary accent color:
 Available color themes: `blue`, `red`, `rose`, `orange`, `amber`, `yellow`, `green`, `teal`, `purple`, `violet`.
 
 For dark mode, add `class="dark"` to your `<html>` element.
+
+`default.css` defines every color token in light and dark, including
+`--success` and `--warning` (with their `-foreground` pairs) for the `success`
+and `warning` variants of `Badge` and `Alert`, mapped to Tailwind colors in
+`base.css` (`bg-success`, `text-warning-foreground`, ...). If you write your
+own token file instead of `default.css`, define those four as well.
+
+The shipped themes are checked for contrast in light and dark: every focus
+ring (`--ring` on `--background`, `--sidebar-ring` on `--sidebar`) reaches 3:1,
+and the success and warning text pairs 4.5:1. Run
+`node scripts/check-contrast.mjs` in a clone of this repository to see the
+table, or use it as a model for checking your own tokens.
 
 ## Component API
 

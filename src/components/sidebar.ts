@@ -59,6 +59,22 @@ export interface SidebarProviderProps extends BaseProps {
 	/** Accepts a getter so a parent signal can drive the sidebar reactively. */
 	open?: boolean | (() => boolean);
 	onOpenChange?: (open: boolean) => void;
+	/**
+	 * Name of the cookie the provider writes the desktop open state to
+	 * (`"true"` / `"false"`, path `/`, 7 days, `SameSite=Lax`) whenever the
+	 * sidebar is opened or closed. Defaults to `"sidebar_state"`; `false` writes
+	 * no cookie. The provider never reads the cookie: pass the stored value as
+	 * `defaultOpen` (for example from the request on the server). An empty
+	 * name is treated like `false`.
+	 */
+	cookieName?: string | false;
+	/**
+	 * Key that toggles the sidebar together with Ctrl (or ⌘ on macOS),
+	 * compared with `KeyboardEvent.key`. Defaults to `"b"` (Ctrl/⌘+B); `false`
+	 * installs no keyboard listener. The listener is on `window` and is removed
+	 * when the provider is disposed.
+	 */
+	keyboardShortcut?: string | false;
 }
 
 export function SidebarProvider(
@@ -71,6 +87,8 @@ export function SidebarProvider(
 		defaultOpen = true,
 		open: controlledOpen,
 		onOpenChange,
+		cookieName = SIDEBAR_COOKIE_NAME,
+		keyboardShortcut = SIDEBAR_KEYBOARD_SHORTCUT,
 		nodes,
 		style,
 		...rest
@@ -106,6 +124,7 @@ export function SidebarProvider(
 	const setOpen = (value: boolean) => {
 		if (!isControlled) setIsOpen(value);
 		onOpenChange?.(value);
+		if (!cookieName || typeof document === "undefined") return;
 		// Security: add `SameSite=Lax` (protects against CSRF) and `Secure`
 		// when the page is loaded over HTTPS. `HttpOnly` cannot be set from
 		// JavaScript — only servers can emit that flag. The sidebar state
@@ -114,7 +133,7 @@ export function SidebarProvider(
 			typeof location !== "undefined" && location.protocol === "https:";
 		const secureFlag = isHttps ? "; Secure" : "";
 		// biome-ignore lint/suspicious/noDocumentCookie: intentional cookie for sidebar state persistence
-		document.cookie = `${SIDEBAR_COOKIE_NAME}=${value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax${secureFlag}`;
+		document.cookie = `${encodeURIComponent(cookieName)}=${value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax${secureFlag}`;
 	};
 
 	const toggleSidebar = () => {
@@ -164,21 +183,20 @@ export function SidebarProvider(
 		const onMqlChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
 		mql.addEventListener("change", onMqlChange);
 
-		// Keyboard shortcut: Ctrl/Cmd+B
+		// Keyboard shortcut: Ctrl/Cmd+B by default, or none with `false`.
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (
-				event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-				(event.metaKey || event.ctrlKey)
-			) {
+			if (event.key === keyboardShortcut && (event.metaKey || event.ctrlKey)) {
 				event.preventDefault();
 				toggleSidebar();
 			}
 		};
-		window.addEventListener("keydown", handleKeyDown);
+		if (keyboardShortcut !== false)
+			window.addEventListener("keydown", handleKeyDown);
 
 		registerDisposer(el, () => {
 			mql.removeEventListener("change", onMqlChange);
-			window.removeEventListener("keydown", handleKeyDown);
+			if (keyboardShortcut !== false)
+				window.removeEventListener("keydown", handleKeyDown);
 		});
 	}
 
@@ -200,8 +218,56 @@ export interface SidebarProps extends BaseProps {
 	side?: "left" | "right";
 	variant?: "sidebar" | "floating" | "inset";
 	collapsible?: "offcanvas" | "icon" | "none";
+	/**
+	 * Title of the mobile sheet, read by assistive tech only (it is visually
+	 * hidden). Defaults to `"Sidebar"`. A getter (a translated label) stays
+	 * reactive. Not used with `collapsible: "none"`, which has no mobile sheet.
+	 */
+	mobileTitle?: string | (() => string);
+	/**
+	 * Description of the mobile sheet, read by assistive tech only. Defaults to
+	 * `"Displays the mobile sidebar."`. A getter stays reactive. Not used with
+	 * `collapsible: "none"`.
+	 */
+	mobileDescription?: string | (() => string);
 }
 
+/**
+ * A sidebar that does not collapse: what `Sidebar({ collapsible: "none" })`
+ * renders, as its own function.
+ *
+ * `Sidebar` decides at run time whether it needs the mobile `Sheet`, so a
+ * bundler has to keep the Sheet (and the dialog machinery under it) for every
+ * app that calls `Sidebar`. An app whose sidebar never collapses can call
+ * `SidebarStatic` instead: it does not reference the Sheet, so a bundler drops
+ * it when nothing else uses it. Same markup, same props (minus `collapsible`,
+ * `side`, `variant` and the mobile labels, which only apply to a collapsible
+ * sidebar).
+ */
+export function SidebarStatic(
+	first?: BaseProps | NodeChildren,
+	second?: NodeChildren,
+): HTMLElement {
+	const props = normalizeArgs<BaseProps>(first, second);
+	const { class: className, nodes, ...rest } = props;
+	return div({
+		"data-slot": "sidebar",
+		class: cnReactive(
+			"flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
+			className,
+		),
+		nodes,
+		...rest,
+	}) as HTMLElement;
+}
+
+/**
+ * The application sidebar. On desktop it is a fixed panel that collapses
+ * (`collapsible: "offcanvas"` slides it out, `"icon"` shrinks it to icons);
+ * below 768px it moves into a `Sheet`. `collapsible: "none"` renders a plain
+ * panel; see {@link SidebarStatic} for the same panel without the Sheet in
+ * the bundle.
+ */
 export function Sidebar(
 	first?: SidebarProps | NodeChildren,
 	second?: NodeChildren,
@@ -212,20 +278,14 @@ export function Sidebar(
 		side = "left",
 		variant = "sidebar",
 		collapsible = "offcanvas",
+		mobileTitle = "Sidebar",
+		mobileDescription = "Displays the mobile sidebar.",
 		nodes,
 		...rest
 	} = props;
 
 	if (collapsible === "none") {
-		return div({
-			"data-slot": "sidebar",
-			class: cnReactive(
-				"flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
-				className,
-			),
-			nodes,
-			...rest,
-		}) as HTMLElement;
+		return SidebarStatic({ class: className, nodes, ...rest });
 	}
 
 	// Inner sidebar content wrapper
@@ -315,8 +375,8 @@ export function Sidebar(
 							class: "sr-only",
 						},
 						[
-							SheetTitle("Sidebar"),
-							SheetDescription("Displays the mobile sidebar."),
+							SheetTitle({}, mobileTitle),
+							SheetDescription({}, mobileDescription),
 						],
 					),
 					mobileInnerHost,
@@ -377,12 +437,27 @@ export function Sidebar(
 
 // ── SidebarTrigger ───────────────────────────────────────────────────────────
 
+export interface SidebarTriggerProps extends BaseProps {
+	/**
+	 * Accessible name of the button, rendered as visually hidden text.
+	 * Defaults to `"Toggle Sidebar"`. A getter (a translated label) stays
+	 * reactive.
+	 */
+	label?: string | (() => string);
+}
+
 export function SidebarTrigger(
-	first?: BaseProps | NodeChildren,
+	first?: SidebarTriggerProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, nodes, on, ...rest } = props;
+	const props = normalizeArgs<SidebarTriggerProps>(first, second);
+	const {
+		class: className,
+		label = "Toggle Sidebar",
+		nodes,
+		on,
+		...rest
+	} = props;
 
 	return Button(
 		{
@@ -410,7 +485,7 @@ export function SidebarTrigger(
 				{
 					class: "sr-only",
 				},
-				"Toggle Sidebar",
+				label,
 			),
 			...((Array.isArray(nodes)
 				? nodes
@@ -423,18 +498,27 @@ export function SidebarTrigger(
 
 // ── SidebarRail ──────────────────────────────────────────────────────────────
 
+export interface SidebarRailProps extends BaseProps {
+	/**
+	 * Accessible name and tooltip of the rail (its `aria-label` and `title`).
+	 * Defaults to `"Toggle Sidebar"`. A getter (a translated label) stays
+	 * reactive.
+	 */
+	label?: string | (() => string);
+}
+
 export function SidebarRail(
-	first?: BaseProps | NodeChildren,
+	first?: SidebarRailProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, on, ...rest } = props;
+	const props = normalizeArgs<SidebarRailProps>(first, second);
+	const { class: className, label = "Toggle Sidebar", on, ...rest } = props;
 	return buttonTag({
 		"data-slot": "sidebar-rail",
 		"data-sidebar": "rail",
 		type: "button",
-		"aria-label": "Toggle Sidebar",
-		title: "Toggle Sidebar",
+		"aria-label": label,
+		title: label,
 		tabindex: "-1",
 		class: cnReactive(
 			"absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
@@ -681,7 +765,12 @@ export function SidebarMenuItem(
 
 // ── SidebarMenuButton ────────────────────────────────────────────────────────
 
-const sidebarMenuButtonVariants = cva(
+/**
+ * The classes of `SidebarMenuButton`, as a `cva` function, for styling another
+ * element (a router link, say) like a sidebar menu button:
+ * `sidebarMenuButtonVariants({ variant: "outline", size: "lg" })`.
+ */
+export const sidebarMenuButtonVariants = cva(
 	"peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
 	{
 		variants: {
@@ -708,6 +797,13 @@ export interface SidebarMenuButtonProps extends BaseProps {
 	variant?: "default" | "outline";
 	size?: "default" | "sm" | "lg";
 	tooltip?: string | Record<string, unknown>;
+	/**
+	 * Link mode: with `href` the button renders an `<a href>` (no `type`)
+	 * instead of a `<button type="button">`, with the same classes, data
+	 * attributes, tooltip and props. Set `"aria-current": "page"` yourself on
+	 * the link to the current page.
+	 */
+	href?: string;
 }
 
 export function SidebarMenuButton(
@@ -721,22 +817,27 @@ export function SidebarMenuButton(
 		variant = "default",
 		size = "default",
 		tooltip,
+		href,
 		nodes,
 		on,
 		...rest
 	} = props;
 
-	const btn = buttonTag({
+	// Same shape as SidebarMenuSubButton: an anchor with `href`, else a button
+	// (whose attributes keep their order, so its markup is unchanged).
+	const btnProps: Record<string, unknown> = {
 		"data-slot": "sidebar-menu-button",
 		"data-sidebar": "menu-button",
 		"data-size": size,
 		"data-active": isActive ? "true" : "false",
-		type: "button",
+		...(href ? {} : { type: "button" }),
 		class: cnReactive(sidebarMenuButtonVariants({ variant, size }), className),
 		nodes,
 		on,
 		...rest,
-	}) as HTMLElement;
+	};
+	if (href) btnProps.href = href;
+	const btn = (href ? aTag(btnProps) : buttonTag(btnProps)) as HTMLElement;
 
 	if (!tooltip) return btn;
 

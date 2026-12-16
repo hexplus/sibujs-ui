@@ -1,4 +1,11 @@
-import { button as buttonTag, div, type NodeChildren, p, signal } from "sibujs";
+import {
+	button as buttonTag,
+	div,
+	type NodeChildren,
+	p,
+	signal,
+	untracked,
+} from "sibujs";
 import {
 	CircleCheckIcon,
 	InfoIcon,
@@ -28,6 +35,7 @@ let toasterContainer: HTMLElement | null = null;
 let toasterConfig: {
 	richColors?: boolean;
 	closeButton?: boolean;
+	closeLabel?: string | (() => string);
 	expand?: boolean;
 	visibleToasts?: number;
 } = {};
@@ -234,6 +242,17 @@ function createToastElement(t: ToastData): HTMLElement {
 			{
 				"data-slot": "toast-close",
 				type: "button",
+				...(toasterConfig.closeLabel != null
+					? {
+							// Read once, untracked: toasts are rebuilt by an effect and
+							// are short-lived, so each takes the label current when it
+							// is shown.
+							"aria-label": untracked(() => {
+								const label = toasterConfig.closeLabel;
+								return typeof label === "function" ? label() : label;
+							}),
+						}
+					: {}),
 				class:
 					"absolute top-2 right-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-hidden focus:ring-2 group-hover:opacity-100",
 				on: {
@@ -277,6 +296,12 @@ export interface ToasterProps extends BaseProps {
 		| "bottom-center";
 	richColors?: boolean;
 	closeButton?: boolean;
+	/**
+	 * Accessible name (`aria-label`) of each toast's close button
+	 * (`closeButton: true`). The button has no name unless you give one. A
+	 * getter (a translated label) is read when each toast is shown.
+	 */
+	closeLabel?: string | (() => string);
 	expand?: boolean;
 	visibleToasts?: number;
 }
@@ -291,12 +316,19 @@ export function Toaster(
 		position = "bottom-right",
 		richColors = false,
 		closeButton = false,
+		closeLabel,
 		expand = false,
 		visibleToasts,
 		...rest
 	} = props;
 
-	toasterConfig = { richColors, closeButton, expand, visibleToasts };
+	toasterConfig = {
+		richColors,
+		closeButton,
+		closeLabel,
+		expand,
+		visibleToasts,
+	};
 
 	const positionClasses: Record<string, string> = {
 		"top-left": "top-0 left-0",

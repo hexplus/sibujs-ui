@@ -431,9 +431,23 @@ export interface CommandDialogProps extends BaseProps {
 	/** Initial open state when uncontrolled. */
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	title?: string;
-	description?: string;
+	/**
+	 * Title of the dialog, read by assistive tech only (it is visually
+	 * hidden). Defaults to `"Command Palette"`. A getter (a translated label)
+	 * stays reactive.
+	 */
+	title?: string | (() => string);
+	/**
+	 * Description of the dialog, read by assistive tech only. Defaults to
+	 * `"Search for a command to run..."`. A getter stays reactive.
+	 */
+	description?: string | (() => string);
 	showCloseButton?: boolean;
+	/**
+	 * Accessible name of the close button. Defaults to `"Close"`. A getter
+	 * stays reactive.
+	 */
+	closeLabel?: string | (() => string);
 }
 
 export function CommandDialog(
@@ -448,6 +462,7 @@ export function CommandDialog(
 		title = "Command Palette",
 		description = "Search for a command to run...",
 		showCloseButton = true,
+		closeLabel,
 		nodes,
 		...rest
 	} = props;
@@ -463,6 +478,7 @@ export function CommandDialog(
 				{
 					class: "overflow-hidden p-0",
 					showCloseButton,
+					closeLabel,
 				},
 				[
 					DialogHeader(

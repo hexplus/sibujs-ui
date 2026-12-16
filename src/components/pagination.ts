@@ -4,10 +4,14 @@ import {
 	ChevronRightIcon,
 	MoreHorizontalIcon,
 } from "../icons";
-import { cn, cnReactive } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import { buttonVariants } from "./button";
 import { type BaseProps, normalizeArgs } from "./types";
 
+/**
+ * The pagination `nav`. Its accessible name defaults to `"pagination"`; pass
+ * `"aria-label"` (a string, or a getter for a translated label) to change it.
+ */
 export function Pagination(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -75,7 +79,7 @@ export function PaginationLink(
 		"data-slot": "pagination-link",
 		"data-active": isActive,
 		href,
-		class: cn(
+		class: cnReactive(
 			buttonVariants({ variant: isActive ? "outline" : "ghost", size }),
 			className,
 		),
@@ -84,12 +88,23 @@ export function PaginationLink(
 	}) as HTMLElement;
 }
 
+export interface PaginationPreviousProps extends PaginationLinkProps {
+	/**
+	 * Visible text next to the arrow (hidden below the `sm` breakpoint).
+	 * Defaults to `"Previous"`; a getter (a translated label) stays reactive.
+	 * The link's accessible name is its `"aria-label"`, `"Go to previous page"`
+	 * by default: pass `"aria-label"` (string or getter) to translate it too.
+	 * Ignored when children are given: they replace the arrow and the text.
+	 */
+	label?: string | (() => string);
+}
+
 export function PaginationPrevious(
-	first?: PaginationLinkProps | NodeChildren,
+	first?: PaginationPreviousProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<PaginationLinkProps>(first, second);
-	const { class: className, nodes, ...rest } = props;
+	const props = normalizeArgs<PaginationPreviousProps>(first, second);
+	const { class: className, label = "Previous", nodes, ...rest } = props;
 	return PaginationLink(
 		{
 			"aria-label": "Go to previous page",
@@ -103,18 +118,29 @@ export function PaginationPrevious(
 				{
 					class: "hidden sm:block",
 				},
-				"Previous",
+				label,
 			),
 		],
 	);
 }
 
+export interface PaginationNextProps extends PaginationLinkProps {
+	/**
+	 * Visible text next to the arrow (hidden below the `sm` breakpoint).
+	 * Defaults to `"Next"`; a getter (a translated label) stays reactive. The
+	 * link's accessible name is its `"aria-label"`, `"Go to next page"` by
+	 * default: pass `"aria-label"` (string or getter) to translate it too.
+	 * Ignored when children are given: they replace the arrow and the text.
+	 */
+	label?: string | (() => string);
+}
+
 export function PaginationNext(
-	first?: PaginationLinkProps | NodeChildren,
+	first?: PaginationNextProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<PaginationLinkProps>(first, second);
-	const { class: className, nodes, ...rest } = props;
+	const props = normalizeArgs<PaginationNextProps>(first, second);
+	const { class: className, label = "Next", nodes, ...rest } = props;
 	return PaginationLink(
 		{
 			"aria-label": "Go to next page",
@@ -127,19 +153,27 @@ export function PaginationNext(
 				{
 					class: "hidden sm:block",
 				},
-				"Next",
+				label,
 			),
 			ChevronRightIcon(),
 		],
 	);
 }
 
+export interface PaginationEllipsisProps extends BaseProps {
+	/**
+	 * Visually hidden text after the ellipsis icon. Defaults to
+	 * `"More pages"`. A getter (a translated label) stays reactive.
+	 */
+	label?: string | (() => string);
+}
+
 export function PaginationEllipsis(
-	first?: BaseProps | NodeChildren,
+	first?: PaginationEllipsisProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, ...rest } = props;
+	const props = normalizeArgs<PaginationEllipsisProps>(first, second);
+	const { class: className, label = "More pages", ...rest } = props;
 	return span(
 		{
 			"aria-hidden": "true",
@@ -153,7 +187,7 @@ export function PaginationEllipsis(
 				{
 					class: "sr-only",
 				},
-				"More pages",
+				label,
 			),
 		],
 	) as HTMLElement;

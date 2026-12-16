@@ -3,6 +3,10 @@ import { ChevronRightIcon, MoreHorizontalIcon } from "../icons";
 import { cnReactive } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
+/**
+ * The breadcrumb `nav`. Its accessible name defaults to `"breadcrumb"`; pass
+ * `"aria-label"` (a string, or a getter for a translated label) to change it.
+ */
 export function Breadcrumb(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -102,12 +106,20 @@ export function BreadcrumbSeparator(
 	) as HTMLElement;
 }
 
+export interface BreadcrumbEllipsisProps extends BaseProps {
+	/**
+	 * Visually hidden text after the ellipsis icon. Defaults to `"More"`. A
+	 * getter (a translated label) stays reactive.
+	 */
+	label?: string | (() => string);
+}
+
 export function BreadcrumbEllipsis(
-	first?: BaseProps | NodeChildren,
+	first?: BreadcrumbEllipsisProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, ...rest } = props;
+	const props = normalizeArgs<BreadcrumbEllipsisProps>(first, second);
+	const { class: className, label = "More", ...rest } = props;
 	return span(
 		{
 			"data-slot": "breadcrumb-ellipsis",
@@ -122,7 +134,7 @@ export function BreadcrumbEllipsis(
 				{
 					class: "sr-only",
 				},
-				"More",
+				label,
 			),
 		],
 	) as HTMLElement;

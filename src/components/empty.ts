@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { div, type NodeChildren } from "sibujs";
+import { div, h1, h2, h3, h4, h5, h6, type NodeChildren } from "sibujs";
 import { cnReactive } from "../lib/utils";
-import { type BaseProps, normalizeArgs } from "./types";
+import { type BaseProps, type HeadingLevel, normalizeArgs } from "./types";
 
 export function Empty(
 	first?: BaseProps | NodeChildren,
@@ -71,13 +71,24 @@ export function EmptyMedia(
 	}) as HTMLElement;
 }
 
+export interface EmptyTitleProps extends BaseProps {
+	/**
+	 * Render the title as a heading, `<h1>` to `<h6>`, so it appears in the
+	 * document outline. Without it the title is a `<div>`, as before. The
+	 * classes are the same either way.
+	 */
+	level?: HeadingLevel;
+}
+
 export function EmptyTitle(
-	first?: BaseProps | NodeChildren,
+	first?: EmptyTitleProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, nodes, ...rest } = props;
-	return div({
+	const props = normalizeArgs<EmptyTitleProps>(first, second);
+	const { class: className, level, nodes, ...rest } = props;
+	// A `div` unless a heading level is asked for.
+	const tag = (level && [h1, h2, h3, h4, h5, h6][level - 1]) || div;
+	return tag({
 		"data-slot": "empty-title",
 		class: cnReactive("text-lg font-medium tracking-tight", className),
 		nodes,

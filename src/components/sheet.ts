@@ -131,6 +131,12 @@ export function SheetClose(
 export interface SheetContentProps extends BaseProps {
 	side?: "top" | "right" | "bottom" | "left";
 	showCloseButton?: boolean;
+	/**
+	 * Accessible name of the close button (the X in the corner), rendered as
+	 * visually hidden text. Defaults to `"Close"`. A getter (a translated
+	 * label) stays reactive.
+	 */
+	closeLabel?: string | (() => string);
 }
 
 export function SheetContent(
@@ -142,6 +148,7 @@ export function SheetContent(
 		class: className,
 		side = "right",
 		showCloseButton = true,
+		closeLabel = "Close",
 		nodes,
 		...rest
 	} = props;
@@ -175,7 +182,7 @@ export function SheetContent(
 						{
 							class: "sr-only",
 						},
-						"Close",
+						closeLabel,
 					),
 				],
 			)

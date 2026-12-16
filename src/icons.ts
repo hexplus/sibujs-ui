@@ -4,7 +4,7 @@
  * Auto-generated from lucide icon data (1694 icons). Do not edit manually.
  * Re-generate: node scripts/gen-icons.mjs
  *
- * Icon designs © Lucide Contributors — ISC License
+ * Icon designs © Lucide Contributors: ISC License
  * https://github.com/lucide-icons/lucide/blob/main/LICENSE
  */
 
@@ -13,12 +13,20 @@ import { bindDynamic } from "sibujs";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export interface IconProps {
-	class?: string;
+	/**
+	 * Classes for the `<svg>`. A getter stays reactive: the attribute is
+	 * rewritten whenever a signal it reads changes, as a getter `class` on a tag
+	 * factory is.
+	 */
+	class?: string | (() => string);
 	size?: number;
 	/** Ignored when the icon is labelled (`aria-label` / `aria-labelledby`). */
 	"aria-hidden"?: string | boolean;
-	/** Names the icon for assistive tech; it then gets `role="img"`. */
-	"aria-label"?: string;
+	/**
+	 * Names the icon for assistive tech; it then gets `role="img"`. A getter
+	 * (a translated label) stays reactive.
+	 */
+	"aria-label"?: string | (() => string);
 	/** Event listeners, as on the tag factories. */
 	on?: Record<string, (ev: Event) => void>;
 	/**

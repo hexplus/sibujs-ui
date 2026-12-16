@@ -9,7 +9,7 @@ import {
 } from "sibujs";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../icons";
 import { nodeOwner, ownedEffect } from "../lib/lifecycle";
-import { cn } from "../lib/utils";
+import { cn, cnReactive } from "../lib/utils";
 import { buttonVariants } from "./button";
 import { type BaseProps, normalizeArgs } from "./types";
 
@@ -79,6 +79,28 @@ export type CalendarProps = BaseProps & {
 	captionLayout?: "label" | "dropdown";
 	startYear?: number;
 	endYear?: number;
+	/**
+	 * Column headers, Sunday first. Defaults to `["Su", "Mo", "Tu", "We",
+	 * "Th", "Fr", "Sa"]`. A getter (translated names) stays reactive: the
+	 * headers change when it does. A missing entry falls back to the default.
+	 */
+	weekdayLabels?: string[] | (() => string[]);
+	/**
+	 * Month names in the `captionLayout: "dropdown"` month picker, January
+	 * first. Defaults to `["Jan", …, "Dec"]`. A getter stays reactive. (The
+	 * `"label"` caption is formatted by the browser's locale.)
+	 */
+	monthLabels?: string[] | (() => string[]);
+	/**
+	 * Accessible name (`aria-label`) of the previous-month button. The button
+	 * has no name unless you give one. A getter stays reactive.
+	 */
+	previousMonthLabel?: string | (() => string);
+	/**
+	 * Accessible name (`aria-label`) of the next-month button. The button has
+	 * no name unless you give one. A getter stays reactive.
+	 */
+	nextMonthLabel?: string | (() => string);
 } & (
 		| {
 				mode?: "single";
@@ -115,8 +137,23 @@ export function Calendar(
 		captionLayout = "label",
 		startYear = new Date().getFullYear() - 100,
 		endYear = new Date().getFullYear() + 10,
+		weekdayLabels,
+		monthLabels,
+		previousMonthLabel,
+		nextMonthLabel,
 		...rest
 	} = props;
+
+	/** The labels to show now: the caller's, with the defaults filling gaps. */
+	const readLabels = (
+		labels: string[] | (() => string[]) | undefined,
+		defaults: string[],
+	): string[] => {
+		const given = typeof labels === "function" ? labels() : labels;
+		return defaults.map((d, i) => given?.[i] ?? d);
+	};
+	const readWeekdays = () => readLabels(weekdayLabels, WEEKDAYS);
+	const readMonths = () => readLabels(monthLabels, SHORT_MONTHS);
 
 	/**
 	 * `selected` as a getter is controlled: the Calendar renders what it
@@ -164,6 +201,7 @@ export function Calendar(
 		currentValue: string,
 		onChange: (value: string) => void,
 	): { root: HTMLElement; update: (value: string) => void } {
+		let selectedValue = currentValue;
 		const triggerLabel = span(
 			items.find((i) => i.value === currentValue)?.label ?? "",
 		) as HTMLElement;
@@ -229,10 +267,7 @@ export function Calendar(
 							close();
 						} else {
 							isOpen = true;
-							renderItems(
-								items.find((i) => i.label === triggerLabel.textContent)
-									?.value ?? currentValue,
-							);
+							renderItems(selectedValue);
 							listEl.style.display = "";
 							document.addEventListener("mousedown", outsideClick);
 						}
@@ -260,19 +295,27 @@ export function Calendar(
 			document.removeEventListener("mousedown", outsideClick);
 		});
 
+		// Also called after the labels change (translated month names): an
+		// open list is rendered again so it shows the new names too.
 		function update(value: string) {
+			selectedValue = value;
 			const item = items.find((i) => i.value === value);
 			if (item) triggerLabel.textContent = item.label;
+			if (isOpen) renderItems(value);
 		}
 
 		return { root, update };
 	}
 
+	/** Every month dropdown's items, relabelled when `monthLabels` changes. */
+	const monthItemLists: { value: string; label: string }[][] = [];
+
 	function createDropdownCaption(panelIndex: number): HTMLElement {
-		const monthItems = SHORT_MONTHS.map((label, i) => ({
+		const monthItems = readMonths().map((label, i) => ({
 			value: String(i),
 			label,
 		}));
+		monthItemLists.push(monthItems);
 		const yearItems: { value: string; label: string }[] = [];
 		for (let y = startYear; y <= endYear; y++) {
 			yearItems.push({ value: String(y), label: String(y) });
@@ -423,7 +466,7 @@ export function Calendar(
 				{
 					class: "flex",
 				},
-				WEEKDAYS.map(
+				readWeekdays().map(
 					(wd) =>
 						div(
 							{
@@ -679,6 +722,9 @@ export function Calendar(
 		{
 			"data-slot": "calendar-nav-prev",
 			type: "button",
+			...(previousMonthLabel != null
+				? { "aria-label": previousMonthLabel }
+				: {}),
 			class: cn(
 				buttonVariants({ variant: "ghost" }),
 				"size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
@@ -692,6 +738,7 @@ export function Calendar(
 		{
 			"data-slot": "calendar-nav-next",
 			type: "button",
+			...(nextMonthLabel != null ? { "aria-label": nextMonthLabel } : {}),
 			class: cn(
 				buttonVariants({ variant: "ghost" }),
 				"size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
@@ -728,7 +775,7 @@ export function Calendar(
 
 	const el = div(
 		{
-			class: cn(
+			class: cnReactive(
 				"group/calendar bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
 				className,
 			),
@@ -751,6 +798,31 @@ export function Calendar(
 				return;
 			}
 			untracked(() => followSelection(next));
+		});
+	}
+
+	// Translated weekday or month names: follow the getters. Only the getters
+	// are tracked; the relabelling itself runs untracked, like every render.
+	if (
+		typeof weekdayLabels === "function" ||
+		typeof monthLabels === "function"
+	) {
+		let firstLabels = true;
+		ownedEffect(el, () => {
+			readWeekdays();
+			const months = readMonths();
+			if (firstLabels) {
+				// Already read by the render below.
+				firstLabels = false;
+				return;
+			}
+			untracked(() => {
+				for (const items of monthItemLists)
+					items.forEach((item, i) => {
+						item.label = months[i];
+					});
+				updateAll();
+			});
 		});
 	}
 

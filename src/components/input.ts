@@ -20,6 +20,16 @@ export interface InputProps extends BaseProps {
 	min?: string;
 	max?: string;
 	step?: string;
+	/**
+	 * `type: "number"` only: accessible name of the step-up button. Defaults
+	 * to `"Increase"`. A getter (a translated label) stays reactive.
+	 */
+	increaseLabel?: string | (() => string);
+	/**
+	 * `type: "number"` only: accessible name of the step-down button. Defaults
+	 * to `"Decrease"`. A getter (a translated label) stays reactive.
+	 */
+	decreaseLabel?: string | (() => string);
 }
 
 const BASE_INPUT_CLASS =
@@ -36,7 +46,14 @@ export function Input(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<InputProps>(first, second);
-	const { class: className, type, disabled, ...rest } = props;
+	const {
+		class: className,
+		type,
+		disabled,
+		increaseLabel = "Increase",
+		decreaseLabel = "Decrease",
+		...rest
+	} = props;
 
 	if (type !== "number") {
 		return inputTag({
@@ -97,7 +114,7 @@ export function Input(
 							type: "button",
 							tabindex: "-1",
 							disabled,
-							"aria-label": "Increase",
+							"aria-label": increaseLabel,
 							class: `${stepBtnClass} w-6 rounded-tr-[calc(var(--radius)-1px)] border-b border-input`,
 							on: { click: () => step(1) },
 						},
@@ -108,7 +125,7 @@ export function Input(
 							type: "button",
 							tabindex: "-1",
 							disabled,
-							"aria-label": "Decrease",
+							"aria-label": decreaseLabel,
 							class: `${stepBtnClass} w-6 rounded-br-[calc(var(--radius)-1px)]`,
 							on: { click: () => step(-1) },
 						},

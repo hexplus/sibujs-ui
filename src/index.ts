@@ -3,6 +3,7 @@
 // Types
 export {
 	type BaseProps,
+	type HeadingLevel,
 	normalizeArgs,
 	toChildren,
 	toNodes,
@@ -68,7 +69,10 @@ export {
 export type { BadgeProps, BadgeVariant } from "./components/badge";
 // Badge
 export { Badge, badgeVariants } from "./components/badge";
-export type { BreadcrumbLinkProps } from "./components/breadcrumb";
+export type {
+	BreadcrumbEllipsisProps,
+	BreadcrumbLinkProps,
+} from "./components/breadcrumb";
 // Breadcrumb
 export {
 	Breadcrumb,
@@ -96,7 +100,7 @@ export {
 export type { CalendarProps, DateRange } from "./components/calendar";
 // Calendar
 export { Calendar } from "./components/calendar";
-
+export type { CardTitleProps } from "./components/card";
 // Card
 export {
 	Card,
@@ -107,7 +111,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./components/card";
-export type { CarouselProps } from "./components/carousel";
+export type { CarouselNavProps, CarouselProps } from "./components/carousel";
 // Carousel
 export {
 	Carousel,
@@ -209,7 +213,11 @@ export {
 	ContextMenuSubTrigger,
 	ContextMenuTrigger,
 } from "./components/context-menu";
-export type { DialogContentProps, DialogProps } from "./components/dialog";
+export type {
+	DialogContentProps,
+	DialogFooterProps,
+	DialogProps,
+} from "./components/dialog";
 // Dialog
 export {
 	Dialog,
@@ -264,7 +272,7 @@ export {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "./components/dropdown-menu";
-export type { EmptyMediaProps } from "./components/empty";
+export type { EmptyMediaProps, EmptyTitleProps } from "./components/empty";
 // Empty
 export {
 	Empty,
@@ -411,7 +419,12 @@ export {
 	NavigationMenuViewport,
 	navigationMenuTriggerStyle,
 } from "./components/navigation-menu";
-export type { PaginationLinkProps } from "./components/pagination";
+export type {
+	PaginationEllipsisProps,
+	PaginationLinkProps,
+	PaginationNextProps,
+	PaginationPreviousProps,
+} from "./components/pagination";
 // Pagination
 export {
 	Pagination,
@@ -498,6 +511,8 @@ export type {
 	SidebarMenuSubButtonProps,
 	SidebarProps,
 	SidebarProviderProps,
+	SidebarRailProps,
+	SidebarTriggerProps,
 } from "./components/sidebar";
 // Sidebar
 export {
@@ -523,7 +538,9 @@ export {
 	SidebarProvider,
 	SidebarRail,
 	SidebarSeparator,
+	SidebarStatic,
 	SidebarTrigger,
+	sidebarMenuButtonVariants,
 	useSidebar,
 } from "./components/sidebar";
 
@@ -536,6 +553,7 @@ export type { ToasterProps, ToastOptions } from "./components/sonner";
 // Sonner / Toast
 export { Toaster, toast } from "./components/sonner";
 
+export type { SpinnerProps } from "./components/spinner";
 // Spinner
 export { Spinner } from "./components/spinner";
 export type { SwitchProps } from "./components/switch";

@@ -504,9 +504,24 @@ export function ComboboxClear(
 // ── ComboboxInput ────────────────────────────────────────────────────────────
 
 export interface ComboboxInputProps extends BaseProps {
-	placeholder?: string;
+	/**
+	 * Placeholder of the input. Defaults to `"Search..."`. A getter (a
+	 * translated label) stays reactive.
+	 */
+	placeholder?: string | (() => string);
 	disabled?: boolean;
 	showTrigger?: boolean;
+	/**
+	 * Accessible name (`aria-label`) of the chevron button `showTrigger`
+	 * renders. The button has no name unless you give one. A getter stays
+	 * reactive.
+	 */
+	triggerLabel?: string | (() => string);
+	/**
+	 * Accessible name (`aria-label`) of the clear button `showClear` renders.
+	 * The button has no name unless you give one. A getter stays reactive.
+	 */
+	clearLabel?: string | (() => string);
 	/**
 	 * Render a clear button while there is a value. The chevron trigger is
 	 * hidden while the clear button is shown and comes back once the value is
@@ -526,6 +541,8 @@ export function ComboboxInput(
 		disabled,
 		showTrigger = true,
 		showClear = false,
+		triggerLabel,
+		clearLabel,
 		nodes,
 		...rest
 	} = props;
@@ -556,6 +573,7 @@ export function ComboboxInput(
 				class:
 					"group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent",
 				disabled,
+				...(triggerLabel != null ? { "aria-label": triggerLabel } : {}),
 			},
 			[
 				ChevronDownIcon({
@@ -576,7 +594,12 @@ export function ComboboxInput(
 
 	// Mounted only while there is a value (see the effect below); the
 	// chevron hides itself while it is present.
-	const clearBtn = showClear ? ComboboxClear({ disabled }) : null;
+	const clearBtn = showClear
+		? ComboboxClear({
+				disabled,
+				...(clearLabel != null ? { "aria-label": clearLabel } : {}),
+			})
+		: null;
 
 	// Forward aria-invalid to InputGroup wrapper so border styling applies
 	const ariaInvalid = (rest as Record<string, unknown>)["aria-invalid"];
@@ -1027,6 +1050,12 @@ export function ComboboxChips(
 export interface ComboboxChipProps extends BaseProps {
 	value: string;
 	showRemove?: boolean;
+	/**
+	 * Accessible name (`aria-label`) of the remove button `showRemove`
+	 * renders, such as `"Remove Apple"`. The button has no name unless you give
+	 * one. A getter (a translated label) stays reactive.
+	 */
+	removeLabel?: string | (() => string);
 }
 
 export function ComboboxChip(
@@ -1034,7 +1063,14 @@ export function ComboboxChip(
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<ComboboxChipProps>(first, second);
-	const { class: className, value, showRemove = true, nodes, ...rest } = props;
+	const {
+		class: className,
+		value,
+		showRemove = true,
+		removeLabel,
+		nodes,
+		...rest
+	} = props;
 
 	const chipNodes = [...toChildren(nodes)];
 
@@ -1045,6 +1081,7 @@ export function ComboboxChip(
 				size: "icon-xs",
 				"data-slot": "combobox-chip-remove",
 				class: "-ml-1 opacity-50 hover:opacity-100",
+				...(removeLabel != null ? { "aria-label": removeLabel } : {}),
 				on: {
 					click: (ev: Event) => {
 						ev.stopPropagation();
@@ -1089,54 +1126,69 @@ export function ComboboxChipsInput(
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { class: className, ...rest } = props;
 
-	const inputEl = inputTag({
+	// `placeholder` may be a getter (a translated one). It is then written only
+	// by the effect below, which also hides it while there are chips, so the
+	// two never fight over the attribute.
+	const origPlaceholder = (rest as Record<string, unknown>).placeholder as
+		| string
+		| (() => string)
+		| undefined;
+	const tagProps: Record<string, unknown> = {
 		"data-slot": "combobox-chip-input",
 		autocomplete: "nope",
 		"data-1p-ignore": "",
 		"data-lpignore": "true",
 		class: cnReactive("min-w-16 flex-1 outline-none", className),
 		...rest,
-	}) as HTMLElement;
+	};
+	if (typeof origPlaceholder === "function") delete tagProps.placeholder;
+	const readPlaceholder = (): string =>
+		(typeof origPlaceholder === "function"
+			? origPlaceholder()
+			: origPlaceholder) ?? "";
 
-	const origPlaceholder = (rest as Record<string, unknown>).placeholder as
-		| string
-		| undefined;
+	const inputEl = inputTag(tagProps) as HTMLElement;
 
 	deferOwned(inputEl, () => {
 		const comboEl = inputEl.closest("[data-slot=combobox]");
-		if (comboEl) {
-			const ctx = (comboEl as ElementWithContext).__combobox;
-			if (ctx) {
-				if (ctx.disabled) {
-					inputEl.setAttribute("disabled", "");
-					inputEl.setAttribute("aria-disabled", "true");
-				}
-				inputEl.addEventListener("input", () => {
-					if (ctx.disabled) return;
-					ctx.setQuery((inputEl as HTMLInputElement).value);
-					ctx.filter();
-					if (!ctx.isOpen()) ctx.open();
-				});
-				inputEl.addEventListener("focus", () => {
-					if (ctx.disabled) return;
-					if (!ctx.isOpen()) ctx.open();
-				});
-				// Hide placeholder when chips are present
+		const ctx = comboEl
+			? (comboEl as ElementWithContext).__combobox
+			: undefined;
+		if (!ctx) {
+			// Outside a Combobox nothing hides it: just follow the getter.
+			if (typeof origPlaceholder === "function")
 				ownedEffect(
 					inputEl,
-					() => {
-						const hasValues = ctx.selectedList().length > 0;
-						// The attribute, which `placeholder` reflects, so a server
-						// render's markup carries it too.
-						inputEl.setAttribute(
-							"placeholder",
-							hasValues ? "" : (origPlaceholder ?? ""),
-						);
-					},
+					() => inputEl.setAttribute("placeholder", readPlaceholder()),
 					{ server: true },
 				);
-			}
+			return;
 		}
+		if (ctx.disabled) {
+			inputEl.setAttribute("disabled", "");
+			inputEl.setAttribute("aria-disabled", "true");
+		}
+		inputEl.addEventListener("input", () => {
+			if (ctx.disabled) return;
+			ctx.setQuery((inputEl as HTMLInputElement).value);
+			ctx.filter();
+			if (!ctx.isOpen()) ctx.open();
+		});
+		inputEl.addEventListener("focus", () => {
+			if (ctx.disabled) return;
+			if (!ctx.isOpen()) ctx.open();
+		});
+		// Hide placeholder when chips are present
+		ownedEffect(
+			inputEl,
+			() => {
+				const hasValues = ctx.selectedList().length > 0;
+				// The attribute, which `placeholder` reflects, so a server
+				// render's markup carries it too.
+				inputEl.setAttribute("placeholder", hasValues ? "" : readPlaceholder());
+			},
+			{ server: true },
+		);
 	});
 
 	return inputEl;

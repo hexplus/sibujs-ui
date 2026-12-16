@@ -13,6 +13,10 @@ export const badgeVariants = cva(
 					"bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
 				destructive:
 					"bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+				success:
+					"bg-success text-success-foreground focus-visible:ring-success/20 dark:focus-visible:ring-success/40 [a&]:hover:bg-success/90",
+				warning:
+					"bg-warning text-warning-foreground focus-visible:ring-warning/20 dark:focus-visible:ring-warning/40 [a&]:hover:bg-warning/90",
 				outline:
 					"border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
 				ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
@@ -30,6 +34,14 @@ export type BadgeVariant = NonNullable<
 >;
 
 export interface BadgeProps extends BaseProps {
+	/**
+	 * Visual style. Defaults to `"default"`. A getter switches it reactively.
+	 *
+	 * `"success"` and `"warning"` paint `--success` / `--warning` with
+	 * their `-foreground` text; both tokens ship in `default.css`, light and
+	 * dark. A theme of your own must define all four
+	 * (`--success`, `--success-foreground`, `--warning`, `--warning-foreground`).
+	 */
 	variant?: BadgeVariant | (() => BadgeVariant);
 }
 

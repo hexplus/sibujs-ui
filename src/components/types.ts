@@ -66,6 +66,12 @@ export interface BaseProps {
 }
 
 /**
+ * A heading level, for the title components that can render as `<h1>` to
+ * `<h6>` (`CardTitle`, `EmptyTitle`).
+ */
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
  * Normalize component arguments to support every sibujs calling convention:
  *
  *   1. No args:             Component()
