@@ -67,6 +67,27 @@ function hasOwnName(el: Element): boolean {
 	return [...el.children].some((c) => c.localName === "title" && c.textContent?.trim());
 }
 
+/** The name `aria-label` / `aria-labelledby` / an SVG `<title>` gives `el`, or "". */
+export function ownName(el: Element): string {
+	const label = el.getAttribute("aria-label");
+	if (label?.trim()) return label.trim();
+	const ids = el.getAttribute("aria-labelledby")?.split(/\s+/).filter(Boolean) ?? [];
+	const byId = ids.map((id) => el.ownerDocument.getElementById(id)?.textContent?.trim() ?? "").join(" ").trim();
+	if (byId) return byId;
+	return [...el.children].find((c) => c.localName === "title")?.textContent?.trim() ?? "";
+}
+
+/**
+ * The elements under `root` (itself included) that are in the accessibility
+ * tree with an explicit `role`, as `{ role, name }`: what a screen reader
+ * finds when it lists the page's status regions, images, and so on.
+ */
+export function exposedRoles(root: Element): Array<{ role: string; name: string }> {
+	return [root, ...root.querySelectorAll("[role]")]
+		.filter((el) => el.hasAttribute("role") && isExposed(el))
+		.map((el) => ({ role: el.getAttribute("role") as string, name: ownName(el) }));
+}
+
 export interface A11yIssue {
 	rule:
 		| "sr-only-hidden"

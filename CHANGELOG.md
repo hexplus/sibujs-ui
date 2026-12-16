@@ -118,6 +118,13 @@ This project follows [Semantic Versioning](https://semver.org/).
 - `Spinner` applies its other props (`id`, `data-*`, `aria-*`, `style`, `on`,
   `ref`) to the `<svg>`; they were dropped. An explicit `"aria-label"` wins over
   `label`.
+- `Spinner({ "aria-hidden": true })` (or `"true"`) is decorative: hidden from
+  assistive tech, with no `status` role and no default name, for a control
+  that already says it is loading. It stayed a status named "Loading",
+  because the icon factory ignored `aria-hidden` on a labelled icon. In the
+  icons, an explicit `aria-hidden: true` / `"true"` now wins over a label (the
+  icon is hidden and gets no `role="img"`); a labelled icon that is not hidden
+  is still an image, and an icon with neither is unchanged.
 - `PaginationLink` and `Calendar` follow a getter `class`; it was dropped.
 - `SidebarMenuSubButton({ href: "" })` renders a link. An empty `href` was
   read as "no href", so it rendered a `<button type="button">` without link

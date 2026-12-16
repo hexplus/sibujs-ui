@@ -20,11 +20,16 @@ export interface IconProps {
 	 */
 	class?: string | (() => string);
 	size?: number;
-	/** Ignored when the icon is labelled (`aria-label` / `aria-labelledby`). */
+	/**
+	 * `true` (or `"true"`) hides the icon from assistive tech, also when it
+	 * has a label: an explicit `aria-hidden` always wins. Another string is
+	 * written as given; `false` writes nothing (the icon is not hidden).
+	 */
 	"aria-hidden"?: string | boolean;
 	/**
-	 * Names the icon for assistive tech; it then gets `role="img"`. A getter
-	 * (a translated label) stays reactive.
+	 * Names the icon for assistive tech; unless it is `aria-hidden`, it then
+	 * gets `role="img"` (an explicit `role` wins). A getter (a translated
+	 * label) stays reactive.
 	 */
 	"aria-label"?: string | (() => string);
 	/** Event listeners, as on the tag factories. */
@@ -69,15 +74,17 @@ function createSvg(props: IconProps = {}): SVGSVGElement {
 	else if (typeof props.class === "function")
 		bindDynamic(svg as unknown as HTMLElement, "class", props.class);
 
-	// A labelled icon is content: it is announced as an image, never hidden.
+	// An explicit `aria-hidden` wins over a label: `true` / `"true"` hides
+	// the icon whatever names it. A labelled icon that is not hidden is
+	// content, announced as an image.
 	const labelled =
 		props["aria-label"] != null || props["aria-labelledby"] != null;
 	const hidden = props["aria-hidden"];
-	if (labelled) {
-		if (props.role == null) svg.setAttribute("role", "img");
-	} else if (hidden != null && hidden !== false) {
+	const isHidden = hidden === true || hidden === "true";
+	if (hidden != null && hidden !== false)
 		svg.setAttribute("aria-hidden", hidden === true ? "true" : String(hidden));
-	}
+	if (labelled && !isHidden && props.role == null)
+		svg.setAttribute("role", "img");
 
 	// Every other prop is an attribute. The framework's writer refuses `on*`
 	// handler attributes, checks URL attributes, sanitizes `style` and keeps
