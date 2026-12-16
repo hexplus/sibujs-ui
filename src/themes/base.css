@@ -228,7 +228,7 @@
 @layer base {
 	* {
 		border-color: var(--border);
-		outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
+		outline-color: var(--ring);
 	}
 
 	body {

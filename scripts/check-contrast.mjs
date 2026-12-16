@@ -22,9 +22,14 @@
  *
  * A pair passes only if both pass, so the result holds on either display.
  * Contrast is the WCAG 2 ratio of relative luminances.
+ *
+ * Focus indicators are measured as the components draw them: the ring colors
+ * and their opacity modifiers (`ring-ring/50`) are read from
+ * `src/components/*.ts`, and the outline color from `base.css`, and a
+ * translucent color is composited over each surface before it is measured.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -35,17 +40,11 @@ export const THEMES_DIR = join(ROOT, "src/themes");
 export const ACCENTS = ["amber", "blue", "green", "orange", "purple", "red", "rose", "teal", "violet", "yellow"];
 
 /**
- * The pairs that must reach a minimum ratio.
- *
- * - 3:1 is WCAG 2.2 non-text contrast (1.4.11), which a focus indicator must
- *   meet against what surrounds it.
- * - 4.5:1 is text contrast (1.4.3): the success and warning variants put
- *   `-foreground` text on the color (Badge) and the color as text on a card
- *   (Alert), whose description draws it at 90% opacity.
+ * Text pairs, held to 4.5:1 (WCAG 2 text contrast, 1.4.3): the success and
+ * warning variants put `-foreground` text on the color (Badge) and the color
+ * as text on a card (Alert), whose description draws it at 90% opacity.
  */
-export const PAIRS = [
-	{ fg: "--ring", bg: "--background", min: 3, use: "focus ring" },
-	{ fg: "--sidebar-ring", bg: "--sidebar", min: 3, use: "sidebar focus ring" },
+export const TEXT_PAIRS = [
 	{ fg: "--success-foreground", bg: "--success", min: 4.5, use: "Badge success text" },
 	{ fg: "--warning-foreground", bg: "--warning", min: 4.5, use: "Badge warning text" },
 	{ fg: "--success", bg: "--card", min: 4.5, use: "Alert success title" },
@@ -53,6 +52,124 @@ export const PAIRS = [
 	{ fg: "--success", bg: "--card", min: 4.5, alpha: 0.9, use: "Alert success description (90%)" },
 	{ fg: "--warning", bg: "--card", min: 4.5, alpha: 0.9, use: "Alert warning description (90%)" },
 ];
+
+/**
+ * Focus indicators are held to 3:1 (WCAG 2.2 non-text contrast, 1.4.11)
+ * against the surfaces they are drawn on. A ring is a box-shadow outside the
+ * element, so it lies on what is behind the element: the page, a card, a
+ * popover or dialog, a TabsList (`--muted`) and, for the controls a Sidebar
+ * holds (SidebarInput, SidebarTrigger), `--sidebar`. `--sidebar-ring` is only
+ * used inside the Sidebar. The status colors are the rings of the destructive,
+ * success and warning variants and of an invalid control.
+ *
+ * A ring color a component uses that is not listed here fails the check, so a
+ * new one is measured before it ships.
+ */
+export const FOCUS_SURFACES = {
+	"--ring": ["--background", "--card", "--popover", "--muted", "--sidebar"],
+	"--sidebar-ring": ["--sidebar"],
+	"--destructive": ["--background", "--card", "--popover", "--muted"],
+	"--success": ["--background", "--card", "--popover", "--muted"],
+	"--warning": ["--background", "--card", "--popover", "--muted"],
+};
+
+/** Ring color utilities in the components that are not focus indicators. */
+export const DECORATIVE_RINGS = [
+	"ring-background", // avatar.ts: the gap between stacked avatars
+	"ring-foreground/10", // combobox.ts: the popup's hairline edge
+];
+
+/** Words after `ring-` / `outline-` that are not colors. */
+const NOT_A_COLOR = /^(?:offset(?:-.*)?|inset|none|hidden|solid|dashed|dotted|double)$/;
+
+/**
+ * The ring and outline colors in a component's class strings, with the opacity
+ * of their modifier (`ring-ring/50` is `--ring` at 0.5). Variants are ignored:
+ * every ring color a component sets is drawn when the ring is shown.
+ *
+ * @param {string} source
+ * @returns {Array<{ utility: string; token: string; alpha: number }>}
+ */
+export function ringColors(source) {
+	const out = [];
+	for (const m of source.matchAll(/(?<=^|[\s"'`:])(ring|outline)-([a-z][a-z-]*)(?:\/(\d+))?(?=[\s"'`]|$)/g)) {
+		if (NOT_A_COLOR.test(m[2])) continue;
+		const utility = m[0];
+		if (DECORATIVE_RINGS.includes(utility)) continue;
+		out.push({ utility, token: `--${m[2]}`, alpha: m[3] ? Number(m[3]) / 100 : 1 });
+	}
+	return out;
+}
+
+/**
+ * The opacity `base.css` gives the default outline color (`outline-color` in
+ * its base layer), as a ring color usage.
+ *
+ * @param {string} css
+ */
+export function outlineColors(css) {
+	const out = [];
+	for (const [, value] of css.matchAll(/outline-color:\s*([^;]+);/g)) {
+		const plain = /^var\((--[\w-]+)\)$/.exec(value.trim());
+		const mixed = /^color-mix\(in \w+,\s*var\((--[\w-]+)\)\s+([\d.]+)%,\s*transparent\)$/.exec(value.trim());
+		if (plain) out.push({ utility: `outline-color: ${value.trim()}`, token: plain[1], alpha: 1 });
+		else if (mixed) out.push({ utility: `outline-color: ${value.trim()}`, token: mixed[1], alpha: Number(mixed[2]) / 100 });
+		else out.push({ utility: `outline-color: ${value.trim()}`, token: "(unreadable)", alpha: 1 });
+	}
+	return out;
+}
+
+/**
+ * Every focus indicator color the package draws, grouped by token and
+ * opacity, with the files that use it.
+ *
+ * @param {string} [root]
+ * @returns {Array<{ token: string; alpha: number; utilities: string[]; files: string[] }>}
+ */
+export function focusIndicators(root = ROOT) {
+	const found = [];
+	const dir = join(root, "src/components");
+	for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()) {
+		for (const use of ringColors(readFileSync(join(dir, file), "utf8"))) found.push({ ...use, file });
+	}
+	for (const use of outlineColors(readFileSync(join(root, "src/themes/base.css"), "utf8")))
+		found.push({ ...use, file: "base.css" });
+	return groupIndicators(found);
+}
+
+/**
+ * @param {Array<{ utility: string; token: string; alpha: number; file: string }>} found
+ */
+export function groupIndicators(found) {
+	const groups = new Map();
+	for (const { utility, token, alpha, file } of found) {
+		const key = `${token}@${alpha}`;
+		const group = groups.get(key) ?? { token, alpha, utilities: [], files: [] };
+		if (!group.utilities.includes(utility)) group.utilities.push(utility);
+		if (!group.files.includes(file)) group.files.push(file);
+		groups.set(key, group);
+	}
+	return [...groups.values()];
+}
+
+/**
+ * The 3:1 pairs for the given indicators: each color, at its opacity, on each
+ * surface listed for it in FOCUS_SURFACES. A color with no surfaces listed
+ * gives a pair against `(no surfaces listed)`, which fails.
+ *
+ * @param {ReturnType<typeof focusIndicators>} indicators
+ */
+export function focusPairs(indicators) {
+	return indicators.flatMap(({ token, alpha, files }) =>
+		(FOCUS_SURFACES[token] ?? ["(no surfaces listed)"]).map((bg) => ({
+			fg: token,
+			bg,
+			min: 3,
+			alpha,
+			use: `focus indicator (${files.join(", ")})`,
+		})),
+	);
+}
 
 // ---------------------------------------------------------------------------
 // CSS parsing
@@ -220,25 +337,28 @@ export function themeFiles() {
 }
 
 /**
- * Run every pair for every theme file and mode.
+ * Run every pair for every theme file and mode: the focus indicators the
+ * components draw (or `options.indicators`) and the text pairs.
  *
  * `darkNested` rows appear only when a checked token differs between `.dark`
  * on <html> and `.dark` on a descendant.
  *
+ * @param {{ indicators?: ReturnType<typeof focusIndicators> }} [options]
  * @returns {Array<{ file: string; mode: "light" | "dark" | "darkNested"; fg: string; bg: string;
  *   fgValue: string; bgValue: string; min: number; alpha: number; ratio: number;
  *   pass: boolean; use: string; fix: string | null }>}
  */
-export function checkAll() {
+export function checkAll({ indicators = focusIndicators() } = {}) {
+	const pairs = [...focusPairs(indicators), ...TEXT_PAIRS];
 	const rows = [];
 	for (const file of themeFiles()) {
 		const theme = resolveTheme(file);
-		const tokenNames = PAIRS.flatMap((p) => [p.fg, p.bg]);
+		const tokenNames = pairs.flatMap((p) => [p.fg, p.bg]);
 		const nestedDiffers = tokenNames.some((t) => theme.dark[t] !== theme.darkNested[t]);
 		const modes = nestedDiffers ? ["light", "dark", "darkNested"] : ["light", "dark"];
 		for (const mode of modes) {
 			const tokens = theme[mode];
-			for (const pair of PAIRS) {
+			for (const pair of pairs) {
 				const fgValue = tokens[pair.fg];
 				const bgValue = tokens[pair.bg];
 				const fg = fgValue && parseOklch(fgValue);

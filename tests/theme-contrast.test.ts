@@ -10,6 +10,14 @@
 // darkened (light) or lightened (dark) by the smallest lightness step that
 // passes, keeping chroma and hue.
 //
+// Focus indicators are measured as rendered: the components drew the ring as
+// `ring-ring/50` (and `ring-destructive/20` on invalid controls), and base.css
+// gave outlines `--ring` at 50%, so a token measured at full opacity passed
+// while the ring on screen was about 1.64:1. The checker now reads the ring
+// colors and their opacity from the components and base.css and composites
+// them over each surface; the components draw their rings at full opacity, and
+// the light `--ring` is dark enough for `--muted` (TabsList) and `--sidebar`.
+//
 // The success and warning tokens (Badge and Alert variants) are text colors, so
 // they are held to 4.5:1: `-foreground` on the color, and the color on a card,
 // also at the 90% opacity the Alert description uses.
@@ -23,9 +31,13 @@ import { describe, expect, it } from "vitest";
 import {
 	checkAll,
 	contrast,
+	focusIndicators,
+	groupIndicators,
+	outlineColors,
 	parseOklch,
 	readTheme,
 	resolveTheme,
+	ringColors,
 	smallestFix,
 	THEMES_DIR,
 	themeFiles,
@@ -100,6 +112,79 @@ describe("theme tokens", () => {
 		for (const name of ["destructive", "success", "warning"]) {
 			expect(base).toContain(`--color-${name}: var(--${name});`);
 			expect(base).toContain(`--color-${name}-foreground: var(--${name}-foreground);`);
+		}
+	});
+});
+
+describe("focus indicators as rendered", () => {
+	const white = color("oklch(1 0 0)");
+	const indicators = (classes: string) =>
+		groupIndicators(ringColors(classes).map((use) => ({ ...use, file: "fixture.ts" })));
+
+	it("composites a translucent ring over its surface before measuring it", () => {
+		const ring = color("oklch(0.669 0 0)");
+		expect(contrast(ring, white)).toBeGreaterThanOrEqual(3);
+		// `ring-ring/50`: the same color at half opacity is far below 3:1.
+		expect(contrast(ring, white, 0.5)).toBeCloseTo(1.64, 1);
+	});
+
+	it("reads ring colors and their opacity modifiers from class strings", () => {
+		expect(
+			ringColors(
+				'"focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 ring-offset-2 has-[input:focus-visible]:ring-ring outline-none focus-visible:outline-ring"',
+			),
+		).toEqual([
+			{ utility: "ring-ring/50", token: "--ring", alpha: 0.5 },
+			{ utility: "ring-destructive/20", token: "--destructive", alpha: 0.2 },
+			{ utility: "ring-ring", token: "--ring", alpha: 1 },
+			{ utility: "outline-ring", token: "--ring", alpha: 1 },
+		]);
+		// Rings that are not focus indicators are skipped.
+		expect(ringColors('"ring-2 ring-background ring-1 ring-foreground/10"')).toEqual([]);
+	});
+
+	it("reads the outline color's opacity from base.css", () => {
+		expect(outlineColors("* { outline-color: color-mix(in oklch, var(--ring) 50%, transparent); }")).toEqual([
+			{ utility: "outline-color: color-mix(in oklch, var(--ring) 50%, transparent)", token: "--ring", alpha: 0.5 },
+		]);
+		expect(outlineColors("* { outline-color: var(--ring); }")).toEqual([
+			{ utility: "outline-color: var(--ring)", token: "--ring", alpha: 1 },
+		]);
+	});
+
+	it("fails a ring drawn at 50% that passes at full opacity (the false positive it used to report)", () => {
+		const full = checkAll({ indicators: indicators('"focus-visible:ring-ring"') });
+		expect(full.filter((r) => !r.pass)).toEqual([]);
+		const half = checkAll({ indicators: indicators('"focus-visible:ring-ring/50"') }).filter(
+			(r) => r.fg === "--ring" && r.alpha === 0.5,
+		);
+		expect(half.length).toBeGreaterThan(0);
+		expect(half.every((r) => !r.pass)).toBe(true);
+		const light = half.find((r) => r.file === "default.css" && r.mode === "light" && r.bg === "--background");
+		expect(light?.ratio).toBeLessThan(2);
+	});
+
+	it("fails an invalid-control ring at 20% and a ring color with no surfaces listed", () => {
+		const rows = checkAll({ indicators: indicators('"aria-invalid:ring-destructive/20 focus-visible:ring-primary"') });
+		expect(rows.some((r) => r.fg === "--destructive" && r.alpha === 0.2 && !r.pass)).toBe(true);
+		expect(rows.filter((r) => r.fg === "--primary").every((r) => r.bg === "(no surfaces listed)" && !r.pass)).toBe(true);
+	});
+
+	it("finds the indicators the components and base.css draw, all at full opacity", () => {
+		const found = focusIndicators();
+		const ring = found.find((g) => g.token === "--ring");
+		expect(ring?.files).toEqual(expect.arrayContaining(["button.ts", "input.ts", "switch.ts", "tabs.ts", "base.css"]));
+		expect(found.map((g) => g.token).sort()).toEqual(["--destructive", "--ring", "--sidebar-ring", "--success", "--warning"]);
+		expect(found.filter((g) => g.alpha < 1)).toEqual([]);
+	});
+
+	it("measures --ring on every surface a ring is drawn on, light and dark", () => {
+		const rows = checkAll().filter((r) => r.fg === "--ring");
+		for (const mode of ["light", "dark"]) {
+			for (const bg of ["--background", "--card", "--popover", "--muted", "--sidebar"]) {
+				const row = rows.find((r) => r.file === "default.css" && r.mode === mode && r.bg === bg);
+				expect(row?.pass, `${mode} --ring on ${bg}: ${row?.ratio}`).toBe(true);
+			}
 		}
 	});
 });

@@ -11,9 +11,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 ### Upgrade notes
 
 - No API removals. Some fixes change what you see:
-  - Focus rings are darker in light mode and lighter in dark mode: `--ring`
-    and `--sidebar-ring` move to the smallest lightness that gives 3:1
-    contrast (see Fixed). A theme file of your own keeps its values.
+  - Focus rings are solid instead of half transparent, and darker in light
+    mode and lighter in dark mode: the components draw them with the full
+    `--ring` color (`ring-ring`, was `ring-ring/50`), invalid controls and the
+    destructive, success and warning variants with the full status color (was
+    20%, 40% in dark), and `--ring` and `--sidebar-ring` move to the smallest
+    lightness that gives 3:1 contrast (see Fixed). A theme file of your own
+    keeps its values. Copy-paste users get the classes with
+    `npx sibujs-ui add <name> --overwrite`.
   - `NativeSelect`'s open option list uses the theme's popover colors in dark
     mode instead of the system's light list.
   - The README's Tailwind setup changed: add the component class sources (see
@@ -119,13 +124,24 @@ This project follows [Semantic Versioning](https://semver.org/).
   it, and still hides it while there are chips; before, the function's source
   text was written as the placeholder.
 
-- Focus rings meet 3:1 contrast in every shipped theme, light and dark. The
-  neutral light `--ring` (`oklch(0.708 0 0)`, 2.59:1 on white) is now
-  `oklch(0.669 0 0)`, and `--sidebar-ring` changes in `default.css` and all 10
-  accent themes (the darkest case, violet dark, went from 1.17:1 to 3:1). Each
-  value moved by the smallest lightness step that passes, with the same chroma
-  and hue, so focus rings look slightly darker in light mode and lighter in
-  dark mode. A test now checks every theme file.
+- Focus rings meet 3:1 contrast as drawn, in every shipped theme, light and
+  dark. The components drew the ring at 50% opacity (`ring-ring/50`), and the
+  ring of an invalid control and of the destructive, success and warning
+  variants at 20% (40% in dark), so the light ring measured about 1.64:1 on
+  white even where its color alone reached 3:1. The components now draw every
+  focus ring at full opacity (Accordion, Badge, Button, Calendar, Checkbox,
+  Combobox, Input, InputGroup, InputOTP, Item, NativeSelect, NavigationMenu,
+  RadioGroup, ScrollArea, Select, Slider, Switch, Tabs, Textarea, Toggle), and
+  the default outline color in `base.css` is `--ring` instead of `--ring` at
+  50%. The neutral light `--ring` (`oklch(0.708 0 0)`, 2.59:1 on white) is now
+  `oklch(0.647 0 0)`, which also reaches 3:1 on `--muted` (a TabsList) and on
+  `--sidebar`, and `--sidebar-ring` changes in `default.css` and all 10 accent
+  themes (the darkest case, violet dark, went from 1.17:1 to 3:1). Each value
+  moved by the smallest lightness step that passes, with the same chroma and
+  hue. `scripts/check-contrast.mjs` reads the ring colors and their opacity
+  from the components and `base.css`, composites them over each surface they
+  are drawn on and fails on anything under 3:1; a test runs it on every theme
+  file.
 - `Switch` no longer uses `transition-all`: the track transitions only its
   colors, border and focus shadow, the thumb only its position, and neither
   animates when the user asks for reduced motion

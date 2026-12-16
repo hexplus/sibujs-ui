@@ -34,7 +34,7 @@ export function ScrollArea(
 		// the element was missing from server markup, and its random scope id
 		// differed between the server and the browser.
 		class:
-			"size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 [&::-webkit-scrollbar]:hidden",
+			"size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-1 [&::-webkit-scrollbar]:hidden",
 		style: "overflow:scroll;scrollbar-width:none",
 		nodes,
 	}) as HTMLElement;

@@ -20,7 +20,14 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
-import { buildSources, classCandidates, stringLiterals, writeSources } from "../scripts/build-sources.mjs";
+import {
+	buildSources,
+	classCandidates,
+	GENERATED_HEADER,
+	isGeneratedSource,
+	stringLiterals,
+	writeSources,
+} from "../scripts/build-sources.mjs";
 import { buildRegistry } from "../scripts/registry/build.mjs";
 
 const ROOT = resolve(__dirname, "..");
@@ -112,20 +119,83 @@ describe("dist/sources", () => {
 		expect(ns).toMatch(/:is\(\.dark \*\)\s*\{\s*color-scheme: dark/);
 		expect(ns).toMatch(/option\s*\{\s*background-color: var\(--popover\)/);
 	});
+
+	it("focus rings compile to the opaque ring color, with no color-mix", async () => {
+		const base = readFileSync(resolve(ROOT, "src/themes/base.css"), "utf8");
+		const head = `@import "tailwindcss";\n${base}\n`;
+		for (const name of ["switch", "button", "input"]) {
+			const css = await compileCss(head + (byName.get(name)?.css ?? ""));
+			const ringColors = [...css.matchAll(/--tw-ring-color:\s*([^;]+);/g)].map((m) => m[1]);
+			expect(ringColors, name).toContain("var(--ring)");
+			expect(ringColors.filter((c) => c.includes("color-mix")), name).toEqual([]);
+		}
+	});
 });
 
 describe("writeSources", () => {
-	it("replaces stale .css files and leaves other files alone", () => {
+	const withDir = (run: (dir: string) => void) => {
 		const dir = mkdtempSync(join(tmpdir(), "sibujs-ui-sources-"));
 		try {
-			writeFileSync(join(dir, "removed-component.css"), "/* stale */");
-			writeFileSync(join(dir, "keep.txt"), "mine");
-			const written = writeSources(dir);
-			expect(existsSync(join(dir, "removed-component.css"))).toBe(false);
-			expect(readFileSync(join(dir, "keep.txt"), "utf8")).toBe("mine");
-			expect(existsSync(join(dir, `${written[0].name}.css`))).toBe(true);
+			run(dir);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	};
+
+	it("starts every file it writes with the generated header", () => {
+		withDir((dir) => {
+			const written = writeSources(dir);
+			for (const { name } of written) {
+				const file = join(dir, `${name}.css`);
+				expect(readFileSync(file, "utf8").startsWith(`${GENERATED_HEADER}\n`), name).toBe(true);
+				expect(isGeneratedSource(file), name).toBe(true);
+			}
+		});
+	});
+
+	it("deletes stale generated files and keeps hand-written CSS in the same folder", () => {
+		withDir((dir) => {
+			// A component removed since the last build, from this version and from
+			// an unreleased one that wrote the older header.
+			writeFileSync(join(dir, "removed-component.css"), `${GENERATED_HEADER}\n@source inline("p-1");\n`);
+			writeFileSync(
+				join(dir, "old-component.css"),
+				'/* sibujs-ui old-component: the class names its components use (and those of the items it imports). */\n',
+			);
+			// Hand-written files, one of them with a generated-looking body.
+			writeFileSync(join(dir, "app.css"), '@import "tailwindcss";\n');
+			writeFileSync(join(dir, "overrides.css"), `/* mine */\n${GENERATED_HEADER}\n`);
+			writeFileSync(join(dir, "keep.txt"), "mine");
+
+			const written = writeSources(dir);
+
+			expect(existsSync(join(dir, "removed-component.css"))).toBe(false);
+			expect(existsSync(join(dir, "old-component.css"))).toBe(false);
+			expect(readFileSync(join(dir, "app.css"), "utf8")).toBe('@import "tailwindcss";\n');
+			expect(readFileSync(join(dir, "overrides.css"), "utf8")).toBe(`/* mine */\n${GENERATED_HEADER}\n`);
+			expect(readFileSync(join(dir, "keep.txt"), "utf8")).toBe("mine");
+			expect(existsSync(join(dir, `${written[0].name}.css`))).toBe(true);
+		});
+	});
+
+	it("replaces its own files on a second run", () => {
+		withDir((dir) => {
+			writeSources(dir);
+			writeFileSync(join(dir, "button.css"), `${GENERATED_HEADER}\n@source inline("outdated");\n`);
+			const written = writeSources(dir);
+			const button = written.find(({ name }) => name === "button");
+			expect(readFileSync(join(dir, "button.css"), "utf8")).toBe(button?.css);
+		});
+	});
+
+	it("refuses to overwrite a hand-written file with a component's name, and changes nothing", () => {
+		withDir((dir) => {
+			writeFileSync(join(dir, "button.css"), ".btn { color: red; }\n");
+			writeFileSync(join(dir, "removed-component.css"), `${GENERATED_HEADER}\n`);
+			expect(() => writeSources(dir)).toThrow(/did not write: button\.css/);
+			expect(readFileSync(join(dir, "button.css"), "utf8")).toBe(".btn { color: red; }\n");
+			expect(existsSync(join(dir, "removed-component.css"))).toBe(true);
+			expect(existsSync(join(dir, "card.css"))).toBe(false);
+		});
 	});
 });
