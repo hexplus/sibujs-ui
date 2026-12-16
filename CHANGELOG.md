@@ -118,6 +118,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   `ref`) to the `<svg>`; they were dropped. An explicit `"aria-label"` wins over
   `label`.
 - `PaginationLink` and `Calendar` follow a getter `class`; it was dropped.
+- `PaginationEllipsis`'s label reaches screen readers. The root span had
+  `aria-hidden="true"`, which hid the visually hidden label inside it (the
+  default "More pages" and any translated `label`); now only the ellipsis icon
+  is hidden. The markup is otherwise the same.
 - `CommandDialog` `title` / `description` and `ComboboxInput` `placeholder` are
   typed to accept a getter, which they already followed at run time.
 - `ComboboxChipsInput` with a getter `placeholder` shows its value and follows
