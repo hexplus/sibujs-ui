@@ -195,6 +195,7 @@ export function AccordionTrigger(
 	const chevron = ChevronDownIcon({
 		class:
 			"pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200",
+		"aria-hidden": true,
 	});
 
 	const triggerNodes = toChildren(nodes);

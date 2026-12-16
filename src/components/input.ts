@@ -118,7 +118,12 @@ export function Input(
 							class: `${stepBtnClass} w-6 rounded-tr-[calc(var(--radius)-1px)] border-b border-input`,
 							on: { click: () => step(1) },
 						},
-						[ChevronUpIcon({ class: "size-3" }) as unknown as Node],
+						[
+							ChevronUpIcon({
+								class: "size-3",
+								"aria-hidden": true,
+							}) as unknown as Node,
+						],
 					),
 					buttonTag(
 						{
@@ -129,7 +134,12 @@ export function Input(
 							class: `${stepBtnClass} w-6 rounded-br-[calc(var(--radius)-1px)]`,
 							on: { click: () => step(-1) },
 						},
-						[ChevronDownIcon({ class: "size-3" }) as unknown as Node],
+						[
+							ChevronDownIcon({
+								class: "size-3",
+								"aria-hidden": true,
+							}) as unknown as Node,
+						],
 					),
 				],
 			),

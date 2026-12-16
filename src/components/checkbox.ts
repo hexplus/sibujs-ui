@@ -85,7 +85,9 @@ export function Checkbox(
 			// clear and an append: during an adopting hydration the icon claims
 			// the server's, which must still be in place when the swap happens.
 			indicator.replaceChildren(
-				...(isChecked() ? [CheckIcon({ class: "size-3.5" }) as Node] : []),
+				...(isChecked()
+					? [CheckIcon({ class: "size-3.5", "aria-hidden": true }) as Node]
+					: []),
 			);
 		},
 		{ server: true },

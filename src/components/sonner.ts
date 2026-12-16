@@ -122,11 +122,14 @@ function startDismissTimer(t: ToastData) {
 }
 
 const toastIcons: Record<string, (cls?: string) => SVGSVGElement> = {
-	success: (cls) => CircleCheckIcon({ class: cls ?? "size-4" }),
-	info: (cls) => InfoIcon({ class: cls ?? "size-4" }),
-	warning: (cls) => TriangleAlertIcon({ class: cls ?? "size-4" }),
-	error: (cls) => OctagonXIcon({ class: cls ?? "size-4" }),
-	loading: (cls) => Loader2Icon({ class: cn("size-4 animate-spin", cls) }),
+	success: (cls) =>
+		CircleCheckIcon({ class: cls ?? "size-4", "aria-hidden": true }),
+	info: (cls) => InfoIcon({ class: cls ?? "size-4", "aria-hidden": true }),
+	warning: (cls) =>
+		TriangleAlertIcon({ class: cls ?? "size-4", "aria-hidden": true }),
+	error: (cls) => OctagonXIcon({ class: cls ?? "size-4", "aria-hidden": true }),
+	loading: (cls) =>
+		Loader2Icon({ class: cn("size-4 animate-spin", cls), "aria-hidden": true }),
 };
 
 function createToastElement(t: ToastData): HTMLElement {
@@ -262,7 +265,7 @@ function createToastElement(t: ToastData): HTMLElement {
 					},
 				},
 			},
-			[XIcon({ class: "size-4" })],
+			[XIcon({ class: "size-4", "aria-hidden": true })],
 		) as HTMLElement;
 		toastNodes.push(closeBtn as Node);
 	}

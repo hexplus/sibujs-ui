@@ -278,6 +278,7 @@ export function Calendar(
 				triggerLabel,
 				ChevronDownIcon({
 					class: "size-3.5 text-muted-foreground",
+					"aria-hidden": true,
 				}) as unknown as Node,
 			],
 		) as HTMLElement;
@@ -731,7 +732,7 @@ export function Calendar(
 			),
 			on: { click: () => navigate(-1) },
 		},
-		[ChevronLeftIcon({ class: "size-4" })],
+		[ChevronLeftIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 
 	const nextButton = buttonTag(
@@ -745,7 +746,7 @@ export function Calendar(
 			),
 			on: { click: () => navigate(1) },
 		},
-		[ChevronRightIcon({ class: "size-4" })],
+		[ChevronRightIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 
 	// ── Structure ──

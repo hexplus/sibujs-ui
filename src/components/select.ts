@@ -290,7 +290,10 @@ export function SelectTrigger(
 			),
 			...rest,
 		},
-		[...childNodes, ChevronDownIcon({ class: "size-4 opacity-50" })],
+		[
+			...childNodes,
+			ChevronDownIcon({ class: "size-4 opacity-50", "aria-hidden": true }),
+		],
 	) as HTMLElement;
 
 	// Click handler
@@ -555,7 +558,9 @@ export function SelectItem(
 				el.setAttribute("aria-selected", String(isSelected));
 				el.setAttribute("data-state", isSelected ? "checked" : "unchecked");
 				indicator.replaceChildren(
-					...(isSelected ? [CheckIcon({ class: "size-4" }) as Node] : []),
+					...(isSelected
+						? [CheckIcon({ class: "size-4", "aria-hidden": true }) as Node]
+						: []),
 				);
 			},
 			{ server: true },
@@ -644,7 +649,7 @@ export function SelectScrollUpButton(
 			),
 			...rest,
 		},
-		nodes ?? [ChevronUpIcon({ class: "size-4" })],
+		nodes ?? [ChevronUpIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 }
 
@@ -663,6 +668,6 @@ export function SelectScrollDownButton(
 			),
 			...rest,
 		},
-		nodes ?? [ChevronDownIcon({ class: "size-4" })],
+		nodes ?? [ChevronDownIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 }

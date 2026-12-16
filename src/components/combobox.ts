@@ -456,6 +456,7 @@ export function ComboboxTrigger(
 			ChevronDownIcon({
 				"data-slot": "combobox-trigger-icon",
 				class: "pointer-events-none size-4 text-muted-foreground",
+				"aria-hidden": true,
 			}) as unknown as Node,
 		],
 	) as HTMLElement;
@@ -488,7 +489,12 @@ export function ComboboxClear(
 			},
 			...rest,
 		},
-		[XIcon({ class: "pointer-events-none size-4" }) as unknown as Node],
+		[
+			XIcon({
+				class: "pointer-events-none size-4",
+				"aria-hidden": true,
+			}) as unknown as Node,
+		],
 	) as HTMLElement;
 
 	// A disabled Combobox disables its clear button too.
@@ -579,6 +585,7 @@ export function ComboboxInput(
 				ChevronDownIcon({
 					"data-slot": "combobox-trigger-icon",
 					class: "pointer-events-none size-4 text-muted-foreground",
+					"aria-hidden": true,
 				}) as unknown as Node,
 			],
 		) as HTMLElement;
@@ -943,6 +950,7 @@ export function ComboboxItem(
 								? [
 										CheckIcon({
 											class: "pointer-events-none size-4 pointer-coarse:size-5",
+											"aria-hidden": true,
 										}) as Node,
 									]
 								: []),
@@ -1093,7 +1101,12 @@ export function ComboboxChip(
 					},
 				},
 			},
-			[XIcon({ class: "pointer-events-none size-3" }) as unknown as Node],
+			[
+				XIcon({
+					class: "pointer-events-none size-3",
+					"aria-hidden": true,
+				}) as unknown as Node,
+			],
 		) as HTMLElement;
 		chipNodes.push(removeBtn);
 		// A disabled Combobox disables the remove buttons of its chips.

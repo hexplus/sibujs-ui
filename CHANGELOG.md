@@ -118,10 +118,24 @@ This project follows [Semantic Versioning](https://semver.org/).
   `ref`) to the `<svg>`; they were dropped. An explicit `"aria-label"` wins over
   `label`.
 - `PaginationLink` and `Calendar` follow a getter `class`; it was dropped.
-- `PaginationEllipsis`'s label reaches screen readers. The root span had
-  `aria-hidden="true"`, which hid the visually hidden label inside it (the
-  default "More pages" and any translated `label`); now only the ellipsis icon
-  is hidden. The markup is otherwise the same.
+- `PaginationEllipsis` and `BreadcrumbEllipsis` labels reach screen readers.
+  The root span had `aria-hidden="true"` (and, on `BreadcrumbEllipsis`,
+  `role="presentation"`), which hid the visually hidden label inside it (the
+  defaults "More pages" / "More" and any translated `label`); now only the
+  ellipsis icon is hidden. The markup is otherwise the same.
+- Decorative icons are `aria-hidden`. The icons the components draw next to
+  text or inside a control named another way (chevrons, check and radio marks,
+  close X, arrows, the search glass, the toast type icons, the resize grip,
+  ...) were left in the accessibility tree with no name, so a screen reader
+  could announce an unnamed image. Accordion, Calendar, Carousel, Checkbox,
+  Combobox, Command, ContextMenu, Dialog, DropdownMenu, Input (number
+  steppers), InputOTP, Menubar, Pagination, RadioGroup, Resizable, Select,
+  Sheet, SidebarTrigger and Toaster now mark them `aria-hidden="true"`, as
+  NativeSelect and NavigationMenu already did. The Spinner, whose icon is the
+  content, keeps its `role="status"` and name. A test renders every component
+  family, overlays open, and fails on visually hidden text, a focusable
+  control, a name or a live region inside an `aria-hidden` subtree, or an
+  unnamed icon left exposed.
 - `CommandDialog` `title` / `description` and `ComboboxInput` `placeholder` are
   typed to accept a getter, which they already followed at run time.
 - `ComboboxChipsInput` with a getter `placeholder` shows its value and follows

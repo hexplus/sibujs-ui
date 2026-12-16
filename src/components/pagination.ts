@@ -113,7 +113,7 @@ export function PaginationPrevious(
 			...rest,
 		},
 		nodes ?? [
-			ChevronLeftIcon(),
+			ChevronLeftIcon({ "aria-hidden": true }),
 			span(
 				{
 					class: "hidden sm:block",
@@ -155,7 +155,7 @@ export function PaginationNext(
 				},
 				label,
 			),
-			ChevronRightIcon(),
+			ChevronRightIcon({ "aria-hidden": true }),
 		],
 	);
 }

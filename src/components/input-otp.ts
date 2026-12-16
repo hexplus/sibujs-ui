@@ -250,6 +250,6 @@ export function InputOTPSeparator(
 			role: "separator",
 			...rest,
 		},
-		[MinusIcon({}) as unknown as Node],
+		[MinusIcon({ "aria-hidden": true }) as unknown as Node],
 	) as HTMLElement;
 }

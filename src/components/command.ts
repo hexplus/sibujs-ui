@@ -189,7 +189,10 @@ export function CommandInput(
 			"data-slot": "command-input-wrapper",
 			class: "flex h-9 items-center gap-2 border-b px-3",
 		},
-		[SearchIcon({ class: "size-4 shrink-0 opacity-50" }), inputEl],
+		[
+			SearchIcon({ class: "size-4 shrink-0 opacity-50", "aria-hidden": true }),
+			inputEl,
+		],
 	) as HTMLElement;
 
 	/** The parent Command's context, once this input has found it. */

@@ -480,7 +480,7 @@ export function SidebarTrigger(
 			...rest,
 		},
 		[
-			PanelLeftIcon({ class: "size-4" }),
+			PanelLeftIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",

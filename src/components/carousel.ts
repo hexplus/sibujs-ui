@@ -382,7 +382,7 @@ export function CarouselPrevious(
 			...rest,
 		},
 		[
-			ArrowLeftIcon({ class: "size-4" }),
+			ArrowLeftIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",
@@ -465,7 +465,7 @@ export function CarouselNext(
 			...rest,
 		},
 		[
-			ArrowRightIcon({ class: "size-4" }),
+			ArrowRightIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",

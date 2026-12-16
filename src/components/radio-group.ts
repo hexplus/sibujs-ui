@@ -525,6 +525,7 @@ export function RadioGroupItem(
 								CircleIcon({
 									class:
 										"absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary",
+									"aria-hidden": true,
 								}) as Node,
 							]
 						: []),

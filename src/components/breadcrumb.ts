@@ -108,8 +108,9 @@ export function BreadcrumbSeparator(
 
 export interface BreadcrumbEllipsisProps extends BaseProps {
 	/**
-	 * Visually hidden text after the ellipsis icon. Defaults to `"More"`. A
-	 * getter (a translated label) stays reactive.
+	 * Visually hidden text after the ellipsis icon, read by screen readers
+	 * (the icon itself is hidden from them). Defaults to `"More"`. A getter (a
+	 * translated label) stays reactive.
 	 */
 	label?: string | (() => string);
 }
@@ -123,13 +124,11 @@ export function BreadcrumbEllipsis(
 	return span(
 		{
 			"data-slot": "breadcrumb-ellipsis",
-			role: "presentation",
-			"aria-hidden": "true",
 			class: cnReactive("flex size-9 items-center justify-center", className),
 			...rest,
 		},
 		[
-			MoreHorizontalIcon({ class: "size-4" }),
+			MoreHorizontalIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",
