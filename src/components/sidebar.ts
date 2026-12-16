@@ -801,7 +801,8 @@ export interface SidebarMenuButtonProps extends BaseProps {
 	 * Link mode: with `href` the button renders an `<a href>` (no `type`)
 	 * instead of a `<button type="button">`, with the same classes, data
 	 * attributes, tooltip and props. Set `"aria-current": "page"` yourself on
-	 * the link to the current page.
+	 * the link to the current page. An empty string is a link too (`href=""`
+	 * is the current page); only an omitted (or `null`) `href` gives a button.
 	 */
 	href?: string;
 }
@@ -824,20 +825,22 @@ export function SidebarMenuButton(
 	} = props;
 
 	// Same shape as SidebarMenuSubButton: an anchor with `href`, else a button
-	// (whose attributes keep their order, so its markup is unchanged).
+	// (whose attributes keep their order, so its markup is unchanged). `""` is
+	// a valid (relative) URL, so only a missing `href` means button.
+	const isLink = href != null;
 	const btnProps: Record<string, unknown> = {
 		"data-slot": "sidebar-menu-button",
 		"data-sidebar": "menu-button",
 		"data-size": size,
 		"data-active": isActive ? "true" : "false",
-		...(href ? {} : { type: "button" }),
+		...(isLink ? {} : { type: "button" }),
 		class: cnReactive(sidebarMenuButtonVariants({ variant, size }), className),
 		nodes,
 		on,
 		...rest,
 	};
-	if (href) btnProps.href = href;
-	const btn = (href ? aTag(btnProps) : buttonTag(btnProps)) as HTMLElement;
+	if (isLink) btnProps.href = href;
+	const btn = (isLink ? aTag(btnProps) : buttonTag(btnProps)) as HTMLElement;
 
 	if (!tooltip) return btn;
 
@@ -1029,6 +1032,10 @@ export function SidebarMenuSubItem(
 export interface SidebarMenuSubButtonProps extends BaseProps {
 	isActive?: boolean;
 	size?: "sm" | "md";
+	/**
+	 * With `href` (an empty string included) it renders an `<a href>`;
+	 * without one, a `<button type="button">`.
+	 */
 	href?: string;
 }
 
@@ -1047,7 +1054,8 @@ export function SidebarMenuSubButton(
 		...rest
 	} = props;
 
-	const tag = href ? aTag : buttonTag;
+	const isLink = href != null;
+	const tag = isLink ? aTag : buttonTag;
 	const tagProps: Record<string, unknown> = {
 		"data-slot": "sidebar-menu-sub-button",
 		"data-sidebar": "menu-sub-button",
@@ -1065,8 +1073,8 @@ export function SidebarMenuSubButton(
 		on,
 		...rest,
 	};
-	if (href) tagProps.href = href;
-	if (!href) tagProps.type = "button";
+	if (isLink) tagProps.href = href;
+	else tagProps.type = "button";
 
 	return tag(tagProps) as HTMLElement;
 }

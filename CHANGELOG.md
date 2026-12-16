@@ -66,7 +66,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   disposed.
 - `SidebarMenuButton` link mode: with `href` it renders an `<a href>` (no
   `type`) with the same classes, data attributes and tooltip, as
-  `SidebarMenuSubButton` already did. Without `href` it is the same
+  `SidebarMenuSubButton` already did. An empty `href` (`""`, the current
+  page) is a link too. Without `href` (or with `null`) it is the same
   `<button type="button">` as before.
 - `sidebarMenuButtonVariants` is exported (from the package entry and the
   sidebar module), to style another element, such as a router link, like a
@@ -118,6 +119,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   `ref`) to the `<svg>`; they were dropped. An explicit `"aria-label"` wins over
   `label`.
 - `PaginationLink` and `Calendar` follow a getter `class`; it was dropped.
+- `SidebarMenuSubButton({ href: "" })` renders a link. An empty `href` was
+  read as "no href", so it rendered a `<button type="button">` without link
+  semantics or navigation; only an omitted (or `null`) `href` gives a button
+  now.
 - `PaginationEllipsis` and `BreadcrumbEllipsis` labels reach screen readers.
   The root span had `aria-hidden="true"` (and, on `BreadcrumbEllipsis`,
   `role="presentation"`), which hid the visually hidden label inside it (the
