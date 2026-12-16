@@ -437,6 +437,12 @@ export function Calendar(
 		renderGrids();
 	}
 
+	/**
+	 * Each grid's weekday header cells, so translated names are written into
+	 * them in place: rebuilding the grid would remove a focused day button.
+	 */
+	const weekdayHeaders = new Map<HTMLElement, HTMLElement[]>();
+
 	function renderGrids() {
 		for (let i = 0; i < numberOfMonths; i++) {
 			const m = currentMonth() + i;
@@ -462,23 +468,25 @@ export function Calendar(
 		container.replaceChildren();
 
 		// Weekday headers
+		const headers = readWeekdays().map(
+			(wd) =>
+				div(
+					{
+						class:
+							"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
+						style:
+							"display: flex; align-items: center; justify-content: center; width: var(--cell-size); height: var(--cell-size)",
+					},
+					wd,
+				) as HTMLElement,
+		);
+		weekdayHeaders.set(container, headers);
 		container.appendChild(
 			div(
 				{
 					class: "flex",
 				},
-				readWeekdays().map(
-					(wd) =>
-						div(
-							{
-								class:
-									"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
-								style:
-									"display: flex; align-items: center; justify-content: center; width: var(--cell-size); height: var(--cell-size)",
-							},
-							wd,
-						) as Node,
-				),
+				headers,
 			) as HTMLElement,
 		);
 
@@ -804,13 +812,15 @@ export function Calendar(
 
 	// Translated weekday or month names: follow the getters. Only the getters
 	// are tracked; the relabelling itself runs untracked, like every render.
+	// The names are written in place and the day grids are not rebuilt, so a
+	// focused day (or caption dropdown) keeps focus, and nothing else changes.
 	if (
 		typeof weekdayLabels === "function" ||
 		typeof monthLabels === "function"
 	) {
 		let firstLabels = true;
 		ownedEffect(el, () => {
-			readWeekdays();
+			const weekdays = readWeekdays();
 			const months = readMonths();
 			if (firstLabels) {
 				// Already read by the render below.
@@ -818,11 +828,15 @@ export function Calendar(
 				return;
 			}
 			untracked(() => {
+				for (const cells of weekdayHeaders.values())
+					cells.forEach((cell, i) => {
+						cell.textContent = weekdays[i];
+					});
 				for (const items of monthItemLists)
 					items.forEach((item, i) => {
 						item.label = months[i];
 					});
-				updateAll();
+				updateCaptions();
 			});
 		});
 	}
