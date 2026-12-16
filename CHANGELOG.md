@@ -52,8 +52,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   - `Calendar`: `weekdayLabels` (`["Su", …, "Sa"]`) and `monthLabels`
     (`["Jan", …, "Dec"]`, the dropdown month picker), as an array or a getter
     of one; a missing entry falls back to the English one. A getter's new
-    names are written in place, so a focused day keeps keyboard focus and the
-    selection and shown month stay as they are.
+    names are written in place, so a focused day keeps keyboard focus, an
+    open month or year list keeps its scroll position, and the selection and
+    shown month stay as they are.
 - Names for icon-only controls that had none, opt-in so their markup is
   unchanged without them: `Calendar` `previousMonthLabel` / `nextMonthLabel`,
   `ComboboxInput` `triggerLabel` / `clearLabel`, `ComboboxChip` `removeLabel`,

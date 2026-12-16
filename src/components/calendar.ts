@@ -13,9 +13,15 @@ import { cn, cnReactive } from "../lib/utils";
 import { buttonVariants } from "./button";
 import { type BaseProps, normalizeArgs } from "./types";
 
+interface CalendarDropdown {
+	root: HTMLElement;
+	update: (value: string) => void;
+	relabel: () => void;
+}
+
 interface ElementWithCalendarDropdowns extends HTMLElement {
-	__monthDropdown?: { root: HTMLElement; update: (value: string) => void };
-	__yearDropdown?: { root: HTMLElement; update: (value: string) => void };
+	__monthDropdown?: CalendarDropdown;
+	__yearDropdown?: CalendarDropdown;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -200,7 +206,7 @@ export function Calendar(
 		items: { value: string; label: string }[],
 		currentValue: string,
 		onChange: (value: string) => void,
-	): { root: HTMLElement; update: (value: string) => void } {
+	): CalendarDropdown {
 		let selectedValue = currentValue;
 		const triggerLabel = span(
 			items.find((i) => i.value === currentValue)?.label ?? "",
@@ -212,6 +218,8 @@ export function Calendar(
 		}) as HTMLElement;
 
 		let isOpen = false;
+		/** The option rendered for each item, in order (the open list's). */
+		let optionEls: HTMLElement[] = [];
 
 		function close() {
 			isOpen = false;
@@ -225,6 +233,7 @@ export function Calendar(
 
 		function renderItems(selected: string) {
 			listEl.replaceChildren();
+			optionEls = [];
 			for (const item of items) {
 				const isActive = item.value === selected;
 				const option = div(
@@ -242,6 +251,7 @@ export function Calendar(
 					},
 					item.label,
 				) as HTMLElement;
+				optionEls.push(option);
 				listEl.appendChild(option);
 			}
 			// Scroll active into view — owned so a disposed dropdown does not
@@ -296,16 +306,28 @@ export function Calendar(
 			document.removeEventListener("mousedown", outsideClick);
 		});
 
-		// Also called after the labels change (translated month names): an
-		// open list is rendered again so it shows the new names too.
+		// The shown month or year changed. An open list is rendered again (and
+		// scrolled to the new value) only when the value really changed, so an
+		// unrelated update keeps its scroll position.
 		function update(value: string) {
+			if (value === selectedValue) return;
 			selectedValue = value;
-			const item = items.find((i) => i.value === value);
-			if (item) triggerLabel.textContent = item.label;
+			relabel();
 			if (isOpen) renderItems(value);
 		}
 
-		return { root, update };
+		// The labels changed (translated month names): rewrite the text in
+		// place. The options are not rebuilt and nothing is scrolled, so an
+		// open list keeps its scroll position and highlighted option.
+		function relabel() {
+			const item = items.find((i) => i.value === selectedValue);
+			if (item) triggerLabel.textContent = item.label;
+			optionEls.forEach((option, i) => {
+				option.textContent = items[i].label;
+			});
+		}
+
+		return { root, update, relabel };
 	}
 
 	/** Every month dropdown's items, relabelled when `monthLabels` changes. */
@@ -836,7 +858,13 @@ export function Calendar(
 					items.forEach((item, i) => {
 						item.label = months[i];
 					});
-				updateCaptions();
+				// Only the month names depend on the labels: the year dropdown
+				// and the `"label"` caption (formatted by the browser's locale)
+				// are left alone.
+				for (const captionEl of captionElements)
+					(
+						captionEl as ElementWithCalendarDropdowns
+					).__monthDropdown?.relabel();
 			});
 		});
 	}
