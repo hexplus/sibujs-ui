@@ -14,7 +14,17 @@
 // component, with its class names and those of everything it imports, so a
 // consumer imports `sibujs-ui/sources/<name>.css` for what it uses.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -192,10 +202,126 @@ describe("writeSources", () => {
 		withDir((dir) => {
 			writeFileSync(join(dir, "button.css"), ".btn { color: red; }\n");
 			writeFileSync(join(dir, "removed-component.css"), `${GENERATED_HEADER}\n`);
-			expect(() => writeSources(dir)).toThrow(/did not write: button\.css/);
+			expect(() => writeSources(dir)).toThrow(/did not write: button\.css \(a file this script did not write\)/);
 			expect(readFileSync(join(dir, "button.css"), "utf8")).toBe(".btn { color: red; }\n");
 			expect(existsSync(join(dir, "removed-component.css"))).toBe(true);
 			expect(existsSync(join(dir, "card.css"))).toBe(false);
+		});
+	});
+
+	it("generates every file into an empty folder and nothing else", () => {
+		withDir((dir) => {
+			const out = join(dir, "out");
+			const written = writeSources(out);
+			expect(readdirSync(out).sort()).toEqual(written.map(({ name }) => `${name}.css`).sort());
+		});
+	});
+
+	it("refuses a directory at a generated path, and leaves it and everything else as it was", () => {
+		withDir((dir) => {
+			mkdirSync(join(dir, "button.css"));
+			writeFileSync(join(dir, "button.css", "inside.txt"), "mine");
+			writeFileSync(join(dir, "removed-component.css"), `${GENERATED_HEADER}\n`);
+			expect(() => writeSources(dir)).toThrow(/button\.css \(a directory\)/);
+			expect(readFileSync(join(dir, "button.css", "inside.txt"), "utf8")).toBe("mine");
+			// Validation runs before cleanup: the stale generated file is still there.
+			expect(existsSync(join(dir, "removed-component.css"))).toBe(true);
+			expect(existsSync(join(dir, "card.css"))).toBe(false);
+		});
+	});
+
+	it("compares names without case, as a Windows or macOS disk does", () => {
+		withDir((dir) => {
+			writeFileSync(join(dir, "Button.css"), ".mine {}\n");
+			expect(() => writeSources(dir)).toThrow(/Button\.css \(a file this script did not write\)/);
+			expect(readFileSync(join(dir, "Button.css"), "utf8")).toBe(".mine {}\n");
+		});
+	});
+
+	it("names every conflicting entry in one error and says nothing was changed", () => {
+		withDir((dir) => {
+			writeFileSync(join(dir, "button.css"), ".mine {}\n");
+			mkdirSync(join(dir, "card.css"));
+			expect(() => writeSources(dir)).toThrow(
+				/has entries this script did not write: .*button\.css \(a file this script did not write\).*card\.css \(a directory\).*Nothing was changed/,
+			);
+		});
+	});
+
+	it("never counts a directory link as its own, and refuses one at a generated path", () => {
+		// A directory junction (Windows) or directory symlink (elsewhere): no
+		// extra permission needed on any platform.
+		withDir((dir) => {
+			const outside = join(dir, "outside");
+			const out = join(dir, "out");
+			mkdirSync(outside);
+			mkdirSync(out);
+			symlinkSync(outside, join(out, "button.css"), "junction");
+			expect(() => writeSources(out)).toThrow(/button\.css \(a symbolic link\)/);
+			expect(lstatSync(join(out, "button.css")).isSymbolicLink()).toBe(true);
+			expect(readdirSync(outside)).toEqual([]);
+		});
+	});
+
+	// File symbolic links need Developer Mode or an elevated shell on Windows.
+	// Probe once; the tests below are skipped (and say so) where links can't be made.
+	const canLinkFiles = (() => {
+		const dir = mkdtempSync(join(tmpdir(), "sibujs-ui-symlink-probe-"));
+		try {
+			symlinkSync(join(dir, "missing"), join(dir, "link"), "file");
+			return true;
+		} catch {
+			return false;
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	})();
+	if (!canLinkFiles) {
+		console.warn(
+			"[sources.test] skipped the file symbolic link tests: this account cannot create file symlinks (on Windows, enable Developer Mode or run elevated)",
+		);
+	}
+
+	it.skipIf(!canLinkFiles)("refuses a dangling symbolic link at a generated path and never creates its target", () => {
+		withDir((dir) => {
+			const out = join(dir, "out");
+			const target = join(dir, "outside", "planted.css");
+			mkdirSync(out);
+			mkdirSync(join(dir, "outside"));
+			symlinkSync(target, join(out, "button.css"), "file");
+			writeFileSync(join(out, "removed-component.css"), `${GENERATED_HEADER}\n`);
+			expect(() => writeSources(out)).toThrow(/button\.css \(a symbolic link\)/);
+			expect(existsSync(target)).toBe(false);
+			expect(lstatSync(join(out, "button.css")).isSymbolicLink()).toBe(true);
+			expect(existsSync(join(out, "removed-component.css"))).toBe(true);
+			expect(existsSync(join(out, "card.css"))).toBe(false);
+		});
+	});
+
+	it.skipIf(!canLinkFiles)("refuses a symbolic link to an existing file and leaves that file as it was", () => {
+		withDir((dir) => {
+			const out = join(dir, "out");
+			const external = join(dir, "external.css");
+			mkdirSync(out);
+			writeFileSync(external, ".external {}\n");
+			symlinkSync(external, join(out, "button.css"), "file");
+			expect(() => writeSources(out)).toThrow(/button\.css \(a symbolic link\)/);
+			expect(readFileSync(external, "utf8")).toBe(".external {}\n");
+			expect(lstatSync(join(out, "button.css")).isSymbolicLink()).toBe(true);
+		});
+	});
+
+	it.skipIf(!canLinkFiles)("never deletes or follows a link to a generated-looking file during cleanup", () => {
+		withDir((dir) => {
+			const out = join(dir, "out");
+			const external = join(dir, "external.css");
+			mkdirSync(out);
+			writeFileSync(external, `${GENERATED_HEADER}\n@source inline("p-1");\n`);
+			symlinkSync(external, join(out, "removed-component.css"), "file");
+			expect(isGeneratedSource(join(out, "removed-component.css"))).toBe(false);
+			writeSources(out);
+			expect(lstatSync(join(out, "removed-component.css")).isSymbolicLink()).toBe(true);
+			expect(readFileSync(external, "utf8")).toBe(`${GENERATED_HEADER}\n@source inline("p-1");\n`);
 		});
 	});
 });

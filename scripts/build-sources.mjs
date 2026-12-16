@@ -27,7 +27,16 @@
  * in the output CSS; a missing class would leave a component unstyled.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	closeSync,
+	lstatSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildRegistry } from "./registry/build.mjs";
@@ -45,10 +54,29 @@ export const GENERATED_HEADER =
 /** The first line the files had before GENERATED_HEADER (unreleased builds). */
 const LEGACY_HEADER = /^\/\* sibujs-ui [a-z0-9-]+: the class names its components use /;
 
-/** True when `file` was written by this script. */
+/**
+ * True when `file` was written by this script: a regular file (a symbolic
+ * link is never followed, so it never counts) that starts with the header.
+ * Only the start of the file is read.
+ */
 export function isGeneratedSource(file) {
-	const text = readFileSync(file, "utf8");
-	return text.startsWith(GENERATED_HEADER) || LEGACY_HEADER.test(text);
+	if (!lstatSync(file).isFile()) return false;
+	const fd = openSync(file, "r");
+	try {
+		const head = Buffer.alloc(512);
+		const text = head.toString("utf8", 0, readSync(fd, head, 0, head.length, 0));
+		return text.startsWith(GENERATED_HEADER) || LEGACY_HEADER.test(text);
+	} finally {
+		closeSync(fd);
+	}
+}
+
+/** What an entry this script may not replace is, for the error message. */
+function kindOf(entry) {
+	if (entry.isSymbolicLink()) return "a symbolic link";
+	if (entry.isDirectory()) return "a directory";
+	if (entry.isFile()) return "a file this script did not write";
+	return "a special file";
 }
 
 /**
@@ -191,28 +219,40 @@ export function buildSources(root = ROOT) {
 }
 
 /**
- * Write `dist/sources/` (or `outDir`). A `.css` file an earlier run wrote (it
- * starts with GENERATED_HEADER) whose component is gone is deleted; every other
- * file in the folder is left alone. Throws, before changing anything, when a
- * file this script did not write has the name of one it would write.
+ * Write `dist/sources/` (or `outDir`). A `.css` file an earlier run wrote (a
+ * regular file that starts with GENERATED_HEADER) whose component is gone is
+ * deleted; every other entry in the folder is left alone.
+ *
+ * Throws, before deleting or writing anything, when an entry this script did
+ * not write has the name of a file it would write: a hand-written file, a
+ * directory, or a symbolic link, dangling or not (a link is never followed, so
+ * nothing is written where it points). Names are compared without case, as a
+ * Windows or macOS disk does, so `Button.css` blocks `button.css` there too.
+ * Each file is created anew (exclusive create), so an entry that appears at
+ * its path after the check makes the write fail instead of being followed.
  */
 export function writeSources(outDir, root = ROOT) {
 	const sources = buildSources(root);
+	for (const { name } of sources) {
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`not a file name for a source: ${JSON.stringify(name)}`);
+	}
 	mkdirSync(outDir, { recursive: true });
 	const names = new Set(sources.map(({ name }) => `${name}.css`));
 	const generated = new Set();
+	const taken = [];
 	for (const entry of readdirSync(outDir, { withFileTypes: true })) {
-		if (entry.isFile() && entry.name.endsWith(".css") && isGeneratedSource(join(outDir, entry.name)))
-			generated.add(entry.name);
+		const owned = entry.isFile() && entry.name.endsWith(".css") && isGeneratedSource(join(outDir, entry.name));
+		if (owned) generated.add(entry.name);
+		else if (names.has(entry.name.toLowerCase())) taken.push(`${entry.name} (${kindOf(entry)})`);
 	}
-	const taken = [...names].filter((name) => !generated.has(name) && existsSync(join(outDir, name)));
 	if (taken.length > 0) {
 		throw new Error(
-			`${outDir} has files this script did not write: ${taken.join(", ")}. Move them or choose another --out.`,
+			`${outDir} has entries this script did not write: ${taken.join(", ")}. ` +
+				"Nothing was changed. Move or delete them, or choose another --out.",
 		);
 	}
-	for (const name of generated) if (!names.has(name)) rmSync(join(outDir, name), { force: true });
-	for (const { name, css } of sources) writeFileSync(join(outDir, `${name}.css`), css);
+	for (const name of generated) unlinkSync(join(outDir, name));
+	for (const { name, css } of sources) writeFileSync(join(outDir, `${name}.css`), css, { flag: "wx" });
 	return sources;
 }
 
