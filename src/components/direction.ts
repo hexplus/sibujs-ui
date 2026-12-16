@@ -26,7 +26,7 @@ export function DirectionProvider(
  * Reads the direction from the closest ancestor with a [dir] attribute.
  * Returns "ltr" if no ancestor sets a direction.
  */
-export function useDirection(el: HTMLElement): "ltr" | "rtl" {
+export function readDirection(el: HTMLElement): "ltr" | "rtl" {
 	const closest = el.closest("[dir]");
 	if (closest) {
 		const dir = closest.getAttribute("dir");
@@ -34,3 +34,9 @@ export function useDirection(el: HTMLElement): "ltr" | "rtl" {
 	}
 	return "ltr";
 }
+
+/**
+ * @deprecated Renamed to {@link readDirection}; this alias will be removed in
+ * the next major version.
+ */
+export const useDirection = readDirection;

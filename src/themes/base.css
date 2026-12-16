@@ -27,6 +27,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -119,9 +123,13 @@
   --tw-exit-translate-y: initial;
 }
 
+@utility fade-in { --tw-enter-opacity: 0; }
+@utility fade-out { --tw-exit-opacity: 0; }
 @utility fade-in-0 { --tw-enter-opacity: 0; }
 @utility fade-out-0 { --tw-exit-opacity: 0; }
+@utility fade-in-80 { --tw-enter-opacity: .8; }
 
+@utility zoom-in-90 { --tw-enter-scale: .9; }
 @utility zoom-in-95 { --tw-enter-scale: .95; }
 @utility zoom-out-95 { --tw-exit-scale: .95; }
 
@@ -129,6 +137,7 @@
 @utility slide-in-from-top-2 { --tw-enter-translate-y: -0.5rem; }
 @utility slide-in-from-bottom { --tw-enter-translate-y: 100%; }
 @utility slide-in-from-bottom-2 { --tw-enter-translate-y: 0.5rem; }
+@utility slide-in-from-bottom-full { --tw-enter-translate-y: 100%; }
 @utility slide-in-from-left { --tw-enter-translate-x: -100%; }
 @utility slide-in-from-left-2 { --tw-enter-translate-x: -0.5rem; }
 @utility slide-in-from-right { --tw-enter-translate-x: 100%; }
@@ -219,7 +228,7 @@
 @layer base {
 	* {
 		border-color: var(--border);
-		outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
+		outline-color: var(--ring);
 	}
 
 	body {

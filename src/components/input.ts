@@ -20,23 +20,40 @@ export interface InputProps extends BaseProps {
 	min?: string;
 	max?: string;
 	step?: string;
+	/**
+	 * `type: "number"` only: accessible name of the step-up button. Defaults
+	 * to `"Increase"`. A getter (a translated label) stays reactive.
+	 */
+	increaseLabel?: string | (() => string);
+	/**
+	 * `type: "number"` only: accessible name of the step-down button. Defaults
+	 * to `"Decrease"`. A getter (a translated label) stays reactive.
+	 */
+	decreaseLabel?: string | (() => string);
 }
 
 const BASE_INPUT_CLASS =
 	"h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30";
 
 const FOCUS_CLASS =
-	"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
 
 const INVALID_CLASS =
-	"aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40";
+	"aria-invalid:border-destructive aria-invalid:ring-destructive";
 
 export function Input(
 	first?: InputProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<InputProps>(first, second);
-	const { class: className, type, disabled, ...rest } = props;
+	const {
+		class: className,
+		type,
+		disabled,
+		increaseLabel = "Increase",
+		decreaseLabel = "Decrease",
+		...rest
+	} = props;
 
 	if (type !== "number") {
 		return inputTag({
@@ -80,8 +97,8 @@ export function Input(
 		{
 			"data-slot": "input-number",
 			class: cnReactive(
-				"flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 dark:bg-input/30",
-				"has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40",
+				"flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 dark:bg-input/30",
+				"has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive",
 				className,
 			),
 		},
@@ -97,22 +114,32 @@ export function Input(
 							type: "button",
 							tabindex: "-1",
 							disabled,
-							"aria-label": "Increase",
+							"aria-label": increaseLabel,
 							class: `${stepBtnClass} w-6 rounded-tr-[calc(var(--radius)-1px)] border-b border-input`,
 							on: { click: () => step(1) },
 						},
-						[ChevronUpIcon({ class: "size-3" }) as unknown as Node],
+						[
+							ChevronUpIcon({
+								class: "size-3",
+								"aria-hidden": true,
+							}) as unknown as Node,
+						],
 					),
 					buttonTag(
 						{
 							type: "button",
 							tabindex: "-1",
 							disabled,
-							"aria-label": "Decrease",
+							"aria-label": decreaseLabel,
 							class: `${stepBtnClass} w-6 rounded-br-[calc(var(--radius)-1px)]`,
 							on: { click: () => step(-1) },
 						},
-						[ChevronDownIcon({ class: "size-3" }) as unknown as Node],
+						[
+							ChevronDownIcon({
+								class: "size-3",
+								"aria-hidden": true,
+							}) as unknown as Node,
+						],
 					),
 				],
 			),

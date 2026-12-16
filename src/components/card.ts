@@ -1,6 +1,6 @@
-import { div, type NodeChildren } from "sibujs";
+import { div, h1, h2, h3, h4, h5, h6, type NodeChildren } from "sibujs";
 import { cnReactive } from "../lib/utils";
-import { type BaseProps, normalizeArgs } from "./types";
+import { type BaseProps, type HeadingLevel, normalizeArgs } from "./types";
 
 export function Card(
 	first?: BaseProps | NodeChildren,
@@ -36,13 +36,24 @@ export function CardHeader(
 	}) as HTMLElement;
 }
 
+export interface CardTitleProps extends BaseProps {
+	/**
+	 * Render the title as a heading, `<h1>` to `<h6>`, so it appears in the
+	 * document outline. Without it the title is a `<div>`, as before. The
+	 * classes are the same either way.
+	 */
+	level?: HeadingLevel;
+}
+
 export function CardTitle(
-	first?: BaseProps | NodeChildren,
+	first?: CardTitleProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
-	const props = normalizeArgs<BaseProps>(first, second);
-	const { class: className, nodes, ...rest } = props;
-	return div({
+	const props = normalizeArgs<CardTitleProps>(first, second);
+	const { class: className, level, nodes, ...rest } = props;
+	// A `div` unless a heading level is asked for.
+	const tag = (level && [h1, h2, h3, h4, h5, h6][level - 1]) || div;
+	return tag({
 		"data-slot": "card-title",
 		class: cnReactive("leading-none font-semibold", className),
 		nodes,

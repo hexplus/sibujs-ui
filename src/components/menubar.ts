@@ -652,7 +652,10 @@ export function MenubarCheckboxItem(
 					class:
 						"pointer-events-none absolute left-2 flex size-3.5 items-center justify-center",
 				},
-				() => (isChecked() ? [CheckIcon({ class: "size-4" })] : []),
+				() =>
+					isChecked()
+						? [CheckIcon({ class: "size-4", "aria-hidden": true })]
+						: [],
 			),
 			...toChildren(nodes),
 		],
@@ -773,7 +776,12 @@ export function MenubarRadioItem(
 						el.setAttribute("aria-checked", String(checked));
 						indicator.replaceChildren(
 							...(checked
-								? [CircleIcon({ class: "size-2 fill-current" }) as Node]
+								? [
+										CircleIcon({
+											class: "size-2 fill-current",
+											"aria-hidden": true,
+										}) as Node,
+									]
 								: []),
 						);
 					},
@@ -886,7 +894,10 @@ export function MenubarSubTrigger(
 			},
 			...rest,
 		},
-		[...toChildren(nodes), ChevronRightIcon({ class: "ml-auto h-4 w-4" })],
+		[
+			...toChildren(nodes),
+			ChevronRightIcon({ class: "ml-auto h-4 w-4", "aria-hidden": true }),
+		],
 	) as HTMLElement;
 
 	deferOwned(el, () => {

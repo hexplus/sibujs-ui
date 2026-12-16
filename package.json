@@ -54,13 +54,15 @@
       "default": "./dist/sibujs-ui.css"
     },
     "./themes/*": "./src/themes/*",
-    "./registry/*": "./dist/registry/*"
+    "./registry/*": "./dist/registry/*",
+    "./sources/*": "./dist/sources/*"
   },
   "scripts": {
-    "build": "tsup src/index.ts --dts --format esm,cjs --out-dir dist && npm run build:cdn && npm run build:css && npm run build:registry",
+    "build": "tsup src/index.ts --dts --format esm,cjs --out-dir dist && npm run build:cdn && npm run build:css && npm run build:registry && npm run build:sources",
     "build:cdn": "tsup --config tsup.cdn.config.ts",
     "build:css": "tailwindcss -i styles/cdn.css -o dist/sibujs-ui.css --minify",
     "build:registry": "node scripts/registry/build.mjs",
+    "build:sources": "node scripts/build-sources.mjs",
     "registry:verify": "node scripts/registry/verify.mjs",
     "lint": "biome check --max-diagnostics=500 src/",
     "lint:fix": "biome check --write src/",

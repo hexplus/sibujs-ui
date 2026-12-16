@@ -6,6 +6,207 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Upgrade notes
+
+- No API removals. Some fixes change what you see:
+  - Focus rings are solid instead of half transparent, and darker in light
+    mode and lighter in dark mode: the components draw them with the full
+    `--ring` color (`ring-ring`, was `ring-ring/50`), invalid controls and the
+    destructive, success and warning variants with the full status color (was
+    20%, 40% in dark), and `--ring` and `--sidebar-ring` move to the smallest
+    lightness that gives 3:1 contrast (see Fixed). A theme file of your own
+    keeps its values. Copy-paste users get the classes with
+    `npx sibujs-ui add <name> --overwrite`.
+  - `NativeSelect`'s open option list uses the theme's popover colors in dark
+    mode instead of the system's light list.
+  - The README's Tailwind setup changed: add the component class sources (see
+    Added) or an `@source` for the package, or the components render
+    unstyled.
+
+### Added
+
+- Translatable built-in text. Every English string a component wrote on its
+  own now has a prop that takes a string or a getter; a getter (a
+  `translated()` label) stays reactive, also after adopt hydration, and the
+  server markup carries its current value. The English defaults are unchanged.
+  - `Spinner`: `label` (its `aria-label`, `"Loading"`).
+  - `Sidebar`: `mobileTitle` (`"Sidebar"`) and `mobileDescription`
+    (`"Displays the mobile sidebar."`), the hidden title and description of
+    the mobile sheet.
+  - `SidebarTrigger`: `label` (hidden text, `"Toggle Sidebar"`).
+  - `SidebarRail`: `label` (its `aria-label` and `title`, `"Toggle Sidebar"`).
+  - `BreadcrumbEllipsis`: `label` (`"More"`). `PaginationEllipsis`: `label`
+    (`"More pages"`).
+  - `PaginationPrevious` / `PaginationNext`: `label`, the visible text
+    (`"Previous"` / `"Next"`). A given `label` also names the link (and
+    follows a getter), so the name matches what it shows; an explicit
+    `"aria-label"` still wins, and without either the name stays
+    `"Go to previous page"` / `"Go to next page"`.
+  - `CarouselPrevious` / `CarouselNext`: `label` (hidden text,
+    `"Previous slide"` / `"Next slide"`).
+  - `DialogContent` and `SheetContent`: `closeLabel`, the name of the X button
+    (`"Close"`). `DialogFooter`: `closeLabel`, the text of the button
+    `showCloseButton` adds (`"Close"`). `CommandDialog`: `closeLabel`, passed
+    to its content.
+  - `Input` with `type: "number"`: `increaseLabel` / `decreaseLabel`, the names
+    of the stepper buttons (`"Increase"` / `"Decrease"`).
+  - `Calendar`: `weekdayLabels` (`["Su", …, "Sa"]`) and `monthLabels`
+    (`["Jan", …, "Dec"]`, the dropdown month picker), as an array or a getter
+    of one; a missing entry falls back to the English one. A getter's new
+    names are written in place, so a focused day keeps keyboard focus, an
+    open month or year list keeps its scroll position, and the selection and
+    shown month stay as they are.
+- Names for icon-only controls that had none, opt-in so their markup is
+  unchanged without them: `Calendar` `previousMonthLabel` / `nextMonthLabel`,
+  `ComboboxInput` `triggerLabel` / `clearLabel`, `ComboboxChip` `removeLabel`,
+  and `Toaster` `closeLabel` (read when each toast is shown). Each sets the
+  button's `aria-label`.
+- `SidebarProvider` options `cookieName` and `keyboardShortcut`. `cookieName`
+  renames the cookie the provider writes when the sidebar opens or closes
+  (default `"sidebar_state"`), and `false` (or `""`) writes none. `keyboardShortcut` is
+  the key that toggles the sidebar with Ctrl/⌘ (default `"b"`), and `false`
+  installs no keyboard listener at all. The defaults are unchanged, and the
+  `window` and media-query listeners are still removed when the provider is
+  disposed.
+- `SidebarMenuButton` link mode: with `href` it renders an `<a href>` (no
+  `type`) with the same classes, data attributes and tooltip, as
+  `SidebarMenuSubButton` already did. An empty `href` (`""`, the current
+  page) is a link too. Without `href` (or with `null`) it is the same
+  `<button type="button">` as before.
+- `sidebarMenuButtonVariants` is exported (from the package entry and the
+  sidebar module), to style another element, such as a router link, like a
+  sidebar menu button.
+- `CardTitle` and `EmptyTitle` take `level: 1 | 2 | 3 | 4 | 5 | 6` and then
+  render `<h1>` to `<h6>`, with the same classes and attributes, so a title can
+  appear in the document outline. Without `level` they are still a `<div>`.
+  New `HeadingLevel` type.
+- `SidebarStatic`: the non-collapsing sidebar `Sidebar({ collapsible: "none" })`
+  renders, as its own function, with the same markup. `Sidebar` has to keep the
+  mobile `Sheet` in a bundle even when it is not collapsible (the choice is made
+  at run time); `SidebarStatic` does not reference it, so an app whose sidebar
+  never collapses can drop the Sheet: about 2.6 kB less gzipped for a minimal
+  `SidebarProvider` + sidebar entry (13.4 kB to 10.8 kB, sibujs excluded).
+- New exported prop types: `SpinnerProps`, `SidebarTriggerProps`,
+  `SidebarRailProps`, `BreadcrumbEllipsisProps`, `PaginationPreviousProps`,
+  `PaginationNextProps`, `PaginationEllipsisProps`, `CarouselNavProps`,
+  `DialogFooterProps`, `CardTitleProps`, `EmptyTitleProps`.
+
+- `Badge` and `Alert` have `success` and `warning` variants. They use four new
+  tokens, `--success`, `--success-foreground`, `--warning` and
+  `--warning-foreground`, defined in `default.css` for light and dark and
+  mapped in `base.css`, so `bg-success`, `text-warning`,
+  `text-success-foreground` and the rest work in your own markup too. A theme
+  file of your own (instead of `default.css`) needs to define the four tokens;
+  copy-paste users get them with `npx sibujs-ui add base --overwrite`.
+- `sibujs-ui/sources/<name>.css`: one file per component module (`button.css`,
+  `card.css`, `alert-dialog.css`, ...), each an `@source inline("...")` with
+  the class names that component and what it imports use. Import the ones you
+  use after the themes and Tailwind generates CSS for those components only.
+  In a Vite app with five components the CSS went from 133.7 KB (20.8 KB gzip)
+  with `@source "../node_modules/sibujs-ui/dist"` to 29.5 KB (5.9 KB gzip).
+  `@source` on the package still works and includes every component.
+- `AlertProps.role` is typed and documented. The default stays `role="alert"`;
+  pass `role: "status"` for a polite live region (a status line that polls or a
+  saved notice). Passing `role` already replaced the default before this
+  release; it is now part of the documented API, and a getter stays reactive.
+- `readDirection(el)`, which reads the closest `[dir]` (or `"ltr"`).
+
+### Fixed
+
+- `IconProps.class` (and `"aria-label"`) accept a getter in the type, as the
+  icons have bound one reactively since 1.11.1: `ChevronDownIcon({ class: () =>
+  (open() ? "rotate-180" : "") })` no longer needs a cast. The change is in the
+  icon generator (`scripts/gen-icons.mjs`), which also writes the Lucide
+  license header the published file carries.
+- `Spinner` accepts a getter `class` (it was read once as a string).
+- `Spinner` applies its other props (`id`, `data-*`, `aria-*`, `style`, `on`,
+  `ref`) to the `<svg>`; they were dropped. An explicit `"aria-label"` wins over
+  `label`.
+- `Spinner({ "aria-hidden": true })` (or `"true"`) is decorative: hidden from
+  assistive tech, with no `status` role and no default name, for a control
+  that already says it is loading. It stayed a status named "Loading",
+  because the icon factory ignored `aria-hidden` on a labelled icon. In the
+  icons, an explicit `aria-hidden: true` / `"true"` now wins over a label (the
+  icon is hidden and gets no `role="img"`); a labelled icon that is not hidden
+  is still an image, and an icon with neither is unchanged.
+- `PaginationLink` and `Calendar` follow a getter `class`; it was dropped.
+- `SidebarMenuSubButton({ href: "" })` renders a link. An empty `href` was
+  read as "no href", so it rendered a `<button type="button">` without link
+  semantics or navigation; only an omitted (or `null`) `href` gives a button
+  now.
+- `PaginationEllipsis` and `BreadcrumbEllipsis` labels reach screen readers.
+  The root span had `aria-hidden="true"` (and, on `BreadcrumbEllipsis`,
+  `role="presentation"`), which hid the visually hidden label inside it (the
+  defaults "More pages" / "More" and any translated `label`); now only the
+  ellipsis icon is hidden. The markup is otherwise the same.
+- Decorative icons are `aria-hidden`. The icons the components draw next to
+  text or inside a control named another way (chevrons, check and radio marks,
+  close X, arrows, the search glass, the toast type icons, the resize grip,
+  ...) were left in the accessibility tree with no name, so a screen reader
+  could announce an unnamed image. Accordion, Calendar, Carousel, Checkbox,
+  Combobox, Command, ContextMenu, Dialog, DropdownMenu, Input (number
+  steppers), InputOTP, Menubar, Pagination, RadioGroup, Resizable, Select,
+  Sheet, SidebarTrigger and Toaster now mark them `aria-hidden="true"`, as
+  NativeSelect and NavigationMenu already did. The Spinner, whose icon is the
+  content, keeps its `role="status"` and name. A test renders every component
+  family, overlays open, and fails on visually hidden text, a focusable
+  control, a name or a live region inside an `aria-hidden` subtree, or an
+  unnamed icon left exposed.
+- `CommandDialog` `title` / `description` and `ComboboxInput` `placeholder` are
+  typed to accept a getter, which they already followed at run time.
+- `ComboboxChipsInput` with a getter `placeholder` shows its value and follows
+  it, and still hides it while there are chips; before, the function's source
+  text was written as the placeholder.
+
+- Focus rings meet 3:1 contrast as drawn, in every shipped theme, light and
+  dark. The components drew the ring at 50% opacity (`ring-ring/50`), and the
+  ring of an invalid control and of the destructive, success and warning
+  variants at 20% (40% in dark), so the light ring measured about 1.64:1 on
+  white even where its color alone reached 3:1. The components now draw every
+  focus ring at full opacity (Accordion, Badge, Button, Calendar, Checkbox,
+  Combobox, Input, InputGroup, InputOTP, Item, NativeSelect, NavigationMenu,
+  RadioGroup, ScrollArea, Select, Slider, Switch, Tabs, Textarea, Toggle), and
+  the default outline color in `base.css` is `--ring` instead of `--ring` at
+  50%. The neutral light `--ring` (`oklch(0.708 0 0)`, 2.59:1 on white) is now
+  `oklch(0.647 0 0)`, which also reaches 3:1 on `--muted` (a TabsList) and on
+  `--sidebar`, and `--sidebar-ring` changes in `default.css` and all 10 accent
+  themes (the darkest case, violet dark, went from 1.17:1 to 3:1). Each value
+  moved by the smallest lightness step that passes, with the same chroma and
+  hue. `scripts/check-contrast.mjs` reads the ring colors and their opacity
+  from the components and `base.css`, composites them over each surface they
+  are drawn on (at the token's own alpha times the utility's opacity, so
+  `oklch(0 0 0 / 10%)` counts as the 1.25:1 it renders, not 21:1) and fails on
+  anything under 3:1; a test runs it on every theme file.
+- `Switch` no longer uses `transition-all`: the track transitions only its
+  colors, border and focus shadow, the thumb only its position, and neither
+  animates when the user asks for reduced motion
+  (`prefers-reduced-motion: reduce`).
+- `NativeSelect`'s open option list follows the theme in dark mode: the select
+  sets `color-scheme: dark` inside `.dark`, and options and groups use the
+  `--popover` colors. On Windows the list used to show light system colors, or
+  light text on a light list. The closed control looks the same as before.
+- README: the Setup section names the component classes' source. Tailwind does
+  not scan `node_modules`, and importing from `sibujs-ui` does not add the
+  package's classes (`@tailwindcss/vite` scans files, not your imports), so the
+  previous setup rendered the components unstyled unless you had added an
+  `@source` yourself. It now shows `@import "sibujs-ui/sources/<name>.css"`,
+  the one-line `@source` alternative and their measured sizes.
+- `base.css` defines every enter/exit utility the components use. `fade-in`,
+  `fade-out`, `fade-in-80`, `zoom-in-90` and `slide-in-from-bottom-full` were
+  missing, so the navigation menu viewport and indicator and the toast enter
+  animation only worked with the separate `tw-animate-css` package, which
+  sibujs-ui does not depend on. The README setup no longer imports
+  `tw-animate-css`: `base.css` is all the components need.
+
+### Deprecated
+
+- `useDirection` is now an alias of `readDirection`, and will be removed in the
+  next major version.
+
+---
+
 ## [1.11.3] - 2026-12-04
 
 ### Changed: built and tested against sibujs 5.0.3

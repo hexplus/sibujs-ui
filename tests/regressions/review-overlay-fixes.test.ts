@@ -112,11 +112,16 @@ describe("V1: icon props reach the <svg>", () => {
 		expect(fn).toHaveBeenCalledTimes(1);
 	});
 
-	it("a labelled icon is an image, never aria-hidden", () => {
-		const svg = CheckIcon({ "aria-label": "Done", "aria-hidden": "true" });
+	it("a labelled icon is an image unless it is explicitly aria-hidden", () => {
+		const svg = CheckIcon({ "aria-label": "Done" });
 		expect(svg.getAttribute("aria-label")).toBe("Done");
 		expect(svg.getAttribute("role")).toBe("img");
 		expect(svg.hasAttribute("aria-hidden")).toBe(false);
+
+		// An explicit aria-hidden wins over the label: hidden, no role.
+		const hidden = CheckIcon({ "aria-label": "Done", "aria-hidden": "true" });
+		expect(hidden.getAttribute("aria-hidden")).toBe("true");
+		expect(hidden.hasAttribute("role")).toBe(false);
 	});
 
 	it("an unlabelled icon still takes aria-hidden", () => {

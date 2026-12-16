@@ -277,7 +277,10 @@ export function ContextMenuCheckboxItem(
 					class:
 						"pointer-events-none absolute left-2 flex size-3.5 items-center justify-center",
 				},
-				() => (isChecked() ? [CheckIcon({ class: "size-4" })] : []),
+				() =>
+					isChecked()
+						? [CheckIcon({ class: "size-4", "aria-hidden": true })]
+						: [],
 			),
 			...toChildren(nodes),
 		],
@@ -399,7 +402,12 @@ export function ContextMenuRadioItem(
 						el.setAttribute("aria-checked", String(isSelected));
 						indicatorWrapper.replaceChildren(
 							...(isSelected
-								? [CircleIcon({ class: "size-2 fill-current" }) as Node]
+								? [
+										CircleIcon({
+											class: "size-2 fill-current",
+											"aria-hidden": true,
+										}) as Node,
+									]
 								: []),
 						);
 					},
@@ -554,7 +562,10 @@ export function ContextMenuSubTrigger(
 			},
 			...rest,
 		},
-		[...toChildren(nodes), ChevronRightIcon({ class: "ml-auto size-4" })],
+		[
+			...toChildren(nodes),
+			ChevronRightIcon({ class: "ml-auto size-4", "aria-hidden": true }),
+		],
 	) as HTMLElement;
 }
 

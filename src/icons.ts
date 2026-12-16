@@ -4,7 +4,7 @@
  * Auto-generated from lucide icon data (1694 icons). Do not edit manually.
  * Re-generate: node scripts/gen-icons.mjs
  *
- * Icon designs © Lucide Contributors — ISC License
+ * Icon designs © Lucide Contributors: ISC License
  * https://github.com/lucide-icons/lucide/blob/main/LICENSE
  */
 
@@ -13,12 +13,25 @@ import { bindDynamic } from "sibujs";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export interface IconProps {
-	class?: string;
+	/**
+	 * Classes for the `<svg>`. A getter stays reactive: the attribute is
+	 * rewritten whenever a signal it reads changes, as a getter `class` on a tag
+	 * factory is.
+	 */
+	class?: string | (() => string);
 	size?: number;
-	/** Ignored when the icon is labelled (`aria-label` / `aria-labelledby`). */
+	/**
+	 * `true` (or `"true"`) hides the icon from assistive tech, also when it
+	 * has a label: an explicit `aria-hidden` always wins. Another string is
+	 * written as given; `false` writes nothing (the icon is not hidden).
+	 */
 	"aria-hidden"?: string | boolean;
-	/** Names the icon for assistive tech; it then gets `role="img"`. */
-	"aria-label"?: string;
+	/**
+	 * Names the icon for assistive tech; unless it is `aria-hidden`, it then
+	 * gets `role="img"` (an explicit `role` wins). A getter (a translated
+	 * label) stays reactive.
+	 */
+	"aria-label"?: string | (() => string);
 	/** Event listeners, as on the tag factories. */
 	on?: Record<string, (ev: Event) => void>;
 	/**
@@ -61,15 +74,17 @@ function createSvg(props: IconProps = {}): SVGSVGElement {
 	else if (typeof props.class === "function")
 		bindDynamic(svg as unknown as HTMLElement, "class", props.class);
 
-	// A labelled icon is content: it is announced as an image, never hidden.
+	// An explicit `aria-hidden` wins over a label: `true` / `"true"` hides
+	// the icon whatever names it. A labelled icon that is not hidden is
+	// content, announced as an image.
 	const labelled =
 		props["aria-label"] != null || props["aria-labelledby"] != null;
 	const hidden = props["aria-hidden"];
-	if (labelled) {
-		if (props.role == null) svg.setAttribute("role", "img");
-	} else if (hidden != null && hidden !== false) {
+	const isHidden = hidden === true || hidden === "true";
+	if (hidden != null && hidden !== false)
 		svg.setAttribute("aria-hidden", hidden === true ? "true" : String(hidden));
-	}
+	if (labelled && !isHidden && props.role == null)
+		svg.setAttribute("role", "img");
 
 	// Every other prop is an attribute. The framework's writer refuses `on*`
 	// handler attributes, checks URL attributes, sanitizes `style` and keeps

@@ -9,13 +9,19 @@ import {
 } from "sibujs";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../icons";
 import { nodeOwner, ownedEffect } from "../lib/lifecycle";
-import { cn } from "../lib/utils";
+import { cn, cnReactive } from "../lib/utils";
 import { buttonVariants } from "./button";
 import { type BaseProps, normalizeArgs } from "./types";
 
+interface CalendarDropdown {
+	root: HTMLElement;
+	update: (value: string) => void;
+	relabel: () => void;
+}
+
 interface ElementWithCalendarDropdowns extends HTMLElement {
-	__monthDropdown?: { root: HTMLElement; update: (value: string) => void };
-	__yearDropdown?: { root: HTMLElement; update: (value: string) => void };
+	__monthDropdown?: CalendarDropdown;
+	__yearDropdown?: CalendarDropdown;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -79,6 +85,28 @@ export type CalendarProps = BaseProps & {
 	captionLayout?: "label" | "dropdown";
 	startYear?: number;
 	endYear?: number;
+	/**
+	 * Column headers, Sunday first. Defaults to `["Su", "Mo", "Tu", "We",
+	 * "Th", "Fr", "Sa"]`. A getter (translated names) stays reactive: the
+	 * headers change when it does. A missing entry falls back to the default.
+	 */
+	weekdayLabels?: string[] | (() => string[]);
+	/**
+	 * Month names in the `captionLayout: "dropdown"` month picker, January
+	 * first. Defaults to `["Jan", …, "Dec"]`. A getter stays reactive. (The
+	 * `"label"` caption is formatted by the browser's locale.)
+	 */
+	monthLabels?: string[] | (() => string[]);
+	/**
+	 * Accessible name (`aria-label`) of the previous-month button. The button
+	 * has no name unless you give one. A getter stays reactive.
+	 */
+	previousMonthLabel?: string | (() => string);
+	/**
+	 * Accessible name (`aria-label`) of the next-month button. The button has
+	 * no name unless you give one. A getter stays reactive.
+	 */
+	nextMonthLabel?: string | (() => string);
 } & (
 		| {
 				mode?: "single";
@@ -115,8 +143,23 @@ export function Calendar(
 		captionLayout = "label",
 		startYear = new Date().getFullYear() - 100,
 		endYear = new Date().getFullYear() + 10,
+		weekdayLabels,
+		monthLabels,
+		previousMonthLabel,
+		nextMonthLabel,
 		...rest
 	} = props;
+
+	/** The labels to show now: the caller's, with the defaults filling gaps. */
+	const readLabels = (
+		labels: string[] | (() => string[]) | undefined,
+		defaults: string[],
+	): string[] => {
+		const given = typeof labels === "function" ? labels() : labels;
+		return defaults.map((d, i) => given?.[i] ?? d);
+	};
+	const readWeekdays = () => readLabels(weekdayLabels, WEEKDAYS);
+	const readMonths = () => readLabels(monthLabels, SHORT_MONTHS);
 
 	/**
 	 * `selected` as a getter is controlled: the Calendar renders what it
@@ -163,7 +206,8 @@ export function Calendar(
 		items: { value: string; label: string }[],
 		currentValue: string,
 		onChange: (value: string) => void,
-	): { root: HTMLElement; update: (value: string) => void } {
+	): CalendarDropdown {
+		let selectedValue = currentValue;
 		const triggerLabel = span(
 			items.find((i) => i.value === currentValue)?.label ?? "",
 		) as HTMLElement;
@@ -174,6 +218,8 @@ export function Calendar(
 		}) as HTMLElement;
 
 		let isOpen = false;
+		/** The option rendered for each item, in order (the open list's). */
+		let optionEls: HTMLElement[] = [];
 
 		function close() {
 			isOpen = false;
@@ -187,6 +233,7 @@ export function Calendar(
 
 		function renderItems(selected: string) {
 			listEl.replaceChildren();
+			optionEls = [];
 			for (const item of items) {
 				const isActive = item.value === selected;
 				const option = div(
@@ -204,6 +251,7 @@ export function Calendar(
 					},
 					item.label,
 				) as HTMLElement;
+				optionEls.push(option);
 				listEl.appendChild(option);
 			}
 			// Scroll active into view — owned so a disposed dropdown does not
@@ -229,10 +277,7 @@ export function Calendar(
 							close();
 						} else {
 							isOpen = true;
-							renderItems(
-								items.find((i) => i.label === triggerLabel.textContent)
-									?.value ?? currentValue,
-							);
+							renderItems(selectedValue);
 							listEl.style.display = "";
 							document.addEventListener("mousedown", outsideClick);
 						}
@@ -243,6 +288,7 @@ export function Calendar(
 				triggerLabel,
 				ChevronDownIcon({
 					class: "size-3.5 text-muted-foreground",
+					"aria-hidden": true,
 				}) as unknown as Node,
 			],
 		) as HTMLElement;
@@ -250,7 +296,7 @@ export function Calendar(
 		const root = div(
 			{
 				class:
-					"relative rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
+					"relative rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring",
 			},
 			[trigger, listEl],
 		) as HTMLElement;
@@ -260,19 +306,39 @@ export function Calendar(
 			document.removeEventListener("mousedown", outsideClick);
 		});
 
+		// The shown month or year changed. An open list is rendered again (and
+		// scrolled to the new value) only when the value really changed, so an
+		// unrelated update keeps its scroll position.
 		function update(value: string) {
-			const item = items.find((i) => i.value === value);
-			if (item) triggerLabel.textContent = item.label;
+			if (value === selectedValue) return;
+			selectedValue = value;
+			relabel();
+			if (isOpen) renderItems(value);
 		}
 
-		return { root, update };
+		// The labels changed (translated month names): rewrite the text in
+		// place. The options are not rebuilt and nothing is scrolled, so an
+		// open list keeps its scroll position and highlighted option.
+		function relabel() {
+			const item = items.find((i) => i.value === selectedValue);
+			if (item) triggerLabel.textContent = item.label;
+			optionEls.forEach((option, i) => {
+				option.textContent = items[i].label;
+			});
+		}
+
+		return { root, update, relabel };
 	}
 
+	/** Every month dropdown's items, relabelled when `monthLabels` changes. */
+	const monthItemLists: { value: string; label: string }[][] = [];
+
 	function createDropdownCaption(panelIndex: number): HTMLElement {
-		const monthItems = SHORT_MONTHS.map((label, i) => ({
+		const monthItems = readMonths().map((label, i) => ({
 			value: String(i),
 			label,
 		}));
+		monthItemLists.push(monthItems);
 		const yearItems: { value: string; label: string }[] = [];
 		for (let y = startYear; y <= endYear; y++) {
 			yearItems.push({ value: String(y), label: String(y) });
@@ -393,6 +459,12 @@ export function Calendar(
 		renderGrids();
 	}
 
+	/**
+	 * Each grid's weekday header cells, so translated names are written into
+	 * them in place: rebuilding the grid would remove a focused day button.
+	 */
+	const weekdayHeaders = new Map<HTMLElement, HTMLElement[]>();
+
 	function renderGrids() {
 		for (let i = 0; i < numberOfMonths; i++) {
 			const m = currentMonth() + i;
@@ -418,23 +490,25 @@ export function Calendar(
 		container.replaceChildren();
 
 		// Weekday headers
+		const headers = readWeekdays().map(
+			(wd) =>
+				div(
+					{
+						class:
+							"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
+						style:
+							"display: flex; align-items: center; justify-content: center; width: var(--cell-size); height: var(--cell-size)",
+					},
+					wd,
+				) as HTMLElement,
+		);
+		weekdayHeaders.set(container, headers);
 		container.appendChild(
 			div(
 				{
 					class: "flex",
 				},
-				WEEKDAYS.map(
-					(wd) =>
-						div(
-							{
-								class:
-									"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
-								style:
-									"display: flex; align-items: center; justify-content: center; width: var(--cell-size); height: var(--cell-size)",
-							},
-							wd,
-						) as Node,
-				),
+				headers,
 			) as HTMLElement,
 		);
 
@@ -534,7 +608,7 @@ export function Calendar(
 					"data-[range-end=true]:rounded-md data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-end=true]:rounded-r-md data-[range-end=true]:rounded-l-none",
 					"data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-middle=true]:rounded-none",
 					"dark:hover:text-accent-foreground [&>span]:text-xs [&>span]:opacity-70",
-					"group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50",
+					"group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring",
 					isTodayDate &&
 						!isSelected &&
 						!isRangeSelected &&
@@ -679,26 +753,30 @@ export function Calendar(
 		{
 			"data-slot": "calendar-nav-prev",
 			type: "button",
+			...(previousMonthLabel != null
+				? { "aria-label": previousMonthLabel }
+				: {}),
 			class: cn(
 				buttonVariants({ variant: "ghost" }),
 				"size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
 			),
 			on: { click: () => navigate(-1) },
 		},
-		[ChevronLeftIcon({ class: "size-4" })],
+		[ChevronLeftIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 
 	const nextButton = buttonTag(
 		{
 			"data-slot": "calendar-nav-next",
 			type: "button",
+			...(nextMonthLabel != null ? { "aria-label": nextMonthLabel } : {}),
 			class: cn(
 				buttonVariants({ variant: "ghost" }),
 				"size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
 			),
 			on: { click: () => navigate(1) },
 		},
-		[ChevronRightIcon({ class: "size-4" })],
+		[ChevronRightIcon({ class: "size-4", "aria-hidden": true })],
 	) as HTMLElement;
 
 	// ── Structure ──
@@ -728,7 +806,7 @@ export function Calendar(
 
 	const el = div(
 		{
-			class: cn(
+			class: cnReactive(
 				"group/calendar bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
 				className,
 			),
@@ -751,6 +829,43 @@ export function Calendar(
 				return;
 			}
 			untracked(() => followSelection(next));
+		});
+	}
+
+	// Translated weekday or month names: follow the getters. Only the getters
+	// are tracked; the relabelling itself runs untracked, like every render.
+	// The names are written in place and the day grids are not rebuilt, so a
+	// focused day (or caption dropdown) keeps focus, and nothing else changes.
+	if (
+		typeof weekdayLabels === "function" ||
+		typeof monthLabels === "function"
+	) {
+		let firstLabels = true;
+		ownedEffect(el, () => {
+			const weekdays = readWeekdays();
+			const months = readMonths();
+			if (firstLabels) {
+				// Already read by the render below.
+				firstLabels = false;
+				return;
+			}
+			untracked(() => {
+				for (const cells of weekdayHeaders.values())
+					cells.forEach((cell, i) => {
+						cell.textContent = weekdays[i];
+					});
+				for (const items of monthItemLists)
+					items.forEach((item, i) => {
+						item.label = months[i];
+					});
+				// Only the month names depend on the labels: the year dropdown
+				// and the `"label"` caption (formatted by the browser's locale)
+				// are left alone.
+				for (const captionEl of captionElements)
+					(
+						captionEl as ElementWithCalendarDropdowns
+					).__monthDropdown?.relabel();
+			});
 		});
 	}
 

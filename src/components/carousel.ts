@@ -32,6 +32,11 @@ export interface CarouselProps extends BaseProps {
  * scroll snapping, so touch, trackpad and wheel scrolling work, and the
  * previous/next buttons and arrow keys scroll it to the neighbouring slide.
  * The buttons' disabled state follows the real scroll position.
+ *
+ * The root is a `region` with `aria-roledescription="carousel"`, and each
+ * CarouselItem a `group` with `aria-roledescription="slide"`. Both are English
+ * by default: pass `"aria-roledescription"` (a string, or a getter for a
+ * translated one) to replace them, and `"aria-label"` to name the carousel.
  */
 export function Carousel(
 	first?: CarouselProps | NodeChildren,
@@ -334,6 +339,12 @@ export function CarouselItem(
 export interface CarouselNavProps extends BaseProps {
 	variant?: ButtonProps["variant"];
 	size?: ButtonProps["size"];
+	/**
+	 * Accessible name of the button, rendered as visually hidden text.
+	 * Defaults to `"Previous slide"` on CarouselPrevious and `"Next slide"` on
+	 * CarouselNext. A getter (a translated label) stays reactive.
+	 */
+	label?: string | (() => string);
 }
 
 export function CarouselPrevious(
@@ -345,6 +356,7 @@ export function CarouselPrevious(
 		class: className,
 		variant = "outline",
 		size = "icon",
+		label = "Previous slide",
 		nodes,
 		on,
 		...rest
@@ -370,12 +382,12 @@ export function CarouselPrevious(
 			...rest,
 		},
 		[
-			ArrowLeftIcon({ class: "size-4" }),
+			ArrowLeftIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",
 				},
-				"Previous slide",
+				label,
 			) as Node,
 			...((Array.isArray(nodes)
 				? nodes
@@ -427,6 +439,7 @@ export function CarouselNext(
 		class: className,
 		variant = "outline",
 		size = "icon",
+		label = "Next slide",
 		nodes,
 		on,
 		...rest
@@ -452,12 +465,12 @@ export function CarouselNext(
 			...rest,
 		},
 		[
-			ArrowRightIcon({ class: "size-4" }),
+			ArrowRightIcon({ class: "size-4", "aria-hidden": true }),
 			span(
 				{
 					class: "sr-only",
 				},
-				"Next slide",
+				label,
 			) as Node,
 			...((Array.isArray(nodes)
 				? nodes

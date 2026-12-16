@@ -13,7 +13,7 @@
 	--chart-5: oklch(0.444 0.177 26.899);
 	--sidebar-primary: oklch(0.577 0.245 27.325);
 	--sidebar-primary-foreground: oklch(0.971 0.013 17.38);
-	--sidebar-ring: oklch(0.809 0.105 19.571);
+	--sidebar-ring: oklch(0.67 0.105 19.571);
 }
 
 .dark {
@@ -21,5 +21,5 @@
 	--primary-foreground: oklch(0.971 0.013 17.38);
 	--sidebar-primary: oklch(0.637 0.237 25.331);
 	--sidebar-primary-foreground: oklch(0.971 0.013 17.38);
-	--sidebar-ring: oklch(0.258 0.092 26.042);
+	--sidebar-ring: oklch(0.512 0.092 26.042);
 }

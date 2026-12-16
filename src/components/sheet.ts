@@ -131,6 +131,12 @@ export function SheetClose(
 export interface SheetContentProps extends BaseProps {
 	side?: "top" | "right" | "bottom" | "left";
 	showCloseButton?: boolean;
+	/**
+	 * Accessible name of the close button (the X in the corner), rendered as
+	 * visually hidden text. Defaults to `"Close"`. A getter (a translated
+	 * label) stays reactive.
+	 */
+	closeLabel?: string | (() => string);
 }
 
 export function SheetContent(
@@ -142,6 +148,7 @@ export function SheetContent(
 		class: className,
 		side = "right",
 		showCloseButton = true,
+		closeLabel = "Close",
 		nodes,
 		...rest
 	} = props;
@@ -170,12 +177,12 @@ export function SheetContent(
 						"absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary",
 				},
 				[
-					XIcon({ class: "size-4" }),
+					XIcon({ class: "size-4", "aria-hidden": true }),
 					span(
 						{
 							class: "sr-only",
 						},
-						"Close",
+						closeLabel,
 					),
 				],
 			)
