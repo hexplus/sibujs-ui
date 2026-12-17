@@ -80,9 +80,9 @@ describe("theme tokens", () => {
 		expect(new Set(rows.map((r) => r.file)).size).toBe(12);
 	});
 
-	it("every focus ring reaches 3:1 and every success/warning text pair 4.5:1, light and dark", () => {
+	it("every focus ring reaches 3:1 and every text pair its minimum, light and dark", () => {
 		const failures = checkAll()
-			.filter((r) => !r.pass)
+			.filter((r) => !r.pass && !r.accepted)
 			.map(
 				(r) =>
 					`${r.file} ${r.mode}: ${r.fg} (${r.fgValue}) on ${r.bg} (${r.bgValue})` +
@@ -155,7 +155,7 @@ describe("focus indicators as rendered", () => {
 
 	it("fails a ring drawn at 50% that passes at full opacity (the false positive it used to report)", () => {
 		const full = checkAll({ indicators: indicators('"focus-visible:ring-ring"') });
-		expect(full.filter((r) => !r.pass)).toEqual([]);
+		expect(full.filter((r) => r.kind === "focus" && !r.pass)).toEqual([]);
 		const half = checkAll({ indicators: indicators('"focus-visible:ring-ring/50"') }).filter(
 			(r) => r.fg === "--ring" && r.alpha === 0.5,
 		);
@@ -168,7 +168,9 @@ describe("focus indicators as rendered", () => {
 	it("fails an invalid-control ring at 20% and a ring color with no surfaces listed", () => {
 		const rows = checkAll({ indicators: indicators('"aria-invalid:ring-destructive/20 focus-visible:ring-primary"') });
 		expect(rows.some((r) => r.fg === "--destructive" && r.alpha === 0.2 && !r.pass)).toBe(true);
-		expect(rows.filter((r) => r.fg === "--primary").every((r) => r.bg === "(no surfaces listed)" && !r.pass)).toBe(true);
+		const primaryRings = rows.filter((r) => r.kind === "focus" && r.fg === "--primary");
+		expect(primaryRings.length).toBeGreaterThan(0);
+		expect(primaryRings.every((r) => r.bg === "(no surfaces listed)" && !r.pass)).toBe(true);
 	});
 
 	it("finds the indicators the components and base.css draw, all at full opacity", () => {

@@ -1,6 +1,10 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { div, type NodeChildren, span } from "sibujs";
-import { cn, cnReactive } from "../lib/utils";
+import {
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "../lib/utils";
 import { Button } from "./button";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
@@ -54,9 +58,13 @@ export const inputGroupAddonVariants = cva(
 	},
 );
 
+/**
+ * Props for {@link InputGroupAddon}. `align` also takes a getter, which moves
+ * the addon (its class and `data-align`, which the group's layout follows).
+ */
 export interface InputGroupAddonProps
 	extends BaseProps,
-		VariantProps<typeof inputGroupAddonVariants> {}
+		ReactiveVariantProps<typeof inputGroupAddonVariants> {}
 
 export function InputGroupAddon(
 	first?: InputGroupAddonProps | NodeChildren,
@@ -74,7 +82,7 @@ export function InputGroupAddon(
 		role: "group",
 		"data-slot": "input-group-addon",
 		"data-align": align,
-		class: cnReactive(inputGroupAddonVariants({ align }), className),
+		class: variantClass(inputGroupAddonVariants, { align }, className),
 		nodes,
 		on: {
 			...on,
@@ -120,7 +128,12 @@ export interface InputGroupButtonProps extends BaseProps {
 		| "secondary"
 		| "ghost"
 		| "link";
-	size?: "xs" | "sm" | "icon-xs" | "icon-sm";
+	size?:
+		| "xs"
+		| "sm"
+		| "icon-xs"
+		| "icon-sm"
+		| (() => "xs" | "sm" | "icon-xs" | "icon-sm");
 	type?: "button" | "submit" | "reset";
 }
 
@@ -140,7 +153,7 @@ export function InputGroupButton(
 		type,
 		"data-size": size,
 		variant,
-		class: cnReactive(inputGroupButtonVariants({ size }), className),
+		class: variantClass(inputGroupButtonVariants, { size }, className),
 		...rest,
 	});
 }
@@ -152,7 +165,7 @@ export function InputGroupText(
 	const props = normalizeArgs<BaseProps>(first, second);
 	const { class: className, nodes, ...rest } = props;
 	return span({
-		class: cn(
+		class: cnReactive(
 			"flex items-center gap-2 text-sm text-muted-foreground [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
 			className,
 		),

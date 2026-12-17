@@ -1,5 +1,5 @@
 import { kbd as kbdTag, type NodeChildren } from "sibujs";
-import { cn, cnReactive } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export function Kbd(
@@ -11,7 +11,7 @@ export function Kbd(
 
 	return kbdTag({
 		"data-slot": "kbd",
-		class: cn(
+		class: cnReactive(
 			"pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm bg-muted px-1 font-sans text-xs font-medium text-muted-foreground select-none",
 			"[&_svg:not([class*='size-'])]:size-3",
 			"[[data-slot=tooltip-content]_&]:bg-background/20 [[data-slot=tooltip-content]_&]:text-background dark:[[data-slot=tooltip-content]_&]:bg-background/10",

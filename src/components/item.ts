@@ -1,7 +1,11 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { div, type NodeChildren, p } from "sibujs";
 import { deferOwned } from "../lib/lifecycle";
-import { cnReactive } from "../lib/utils";
+import {
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "../lib/utils";
 import { Separator } from "./separator";
 import { type BaseProps, normalizeArgs } from "./types";
 
@@ -74,9 +78,10 @@ export const itemVariants = cva(
 	},
 );
 
+/** Props for {@link Item}. `variant` and `size` also take a getter. */
 export interface ItemProps
 	extends BaseProps,
-		VariantProps<typeof itemVariants> {}
+		ReactiveVariantProps<typeof itemVariants> {}
 
 export function Item(
 	first?: ItemProps | NodeChildren,
@@ -94,7 +99,7 @@ export function Item(
 		"data-slot": "item",
 		"data-variant": variant,
 		"data-size": size,
-		class: cnReactive(itemVariants({ variant, size }), className),
+		class: variantClass(itemVariants, { variant, size }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -120,9 +125,10 @@ export const itemMediaVariants = cva(
 	},
 );
 
+/** Props for {@link ItemMedia}. `variant` also takes a getter. */
 export interface ItemMediaProps
 	extends BaseProps,
-		VariantProps<typeof itemMediaVariants> {}
+		ReactiveVariantProps<typeof itemMediaVariants> {}
 
 export function ItemMedia(
 	first?: ItemMediaProps | NodeChildren,
@@ -133,7 +139,7 @@ export function ItemMedia(
 	return div({
 		"data-slot": "item-media",
 		"data-variant": variant,
-		class: cnReactive(itemMediaVariants({ variant }), className),
+		class: variantClass(itemMediaVariants, { variant }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;

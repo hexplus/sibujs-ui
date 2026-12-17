@@ -238,7 +238,7 @@ export function ChartTooltipContent(
 		return div(
 			{
 				"data-slot": "chart-tooltip-label",
-				class: cn("font-medium", labelClass),
+				class: cnReactive("font-medium", labelClass),
 			},
 			content,
 		) as HTMLElement;

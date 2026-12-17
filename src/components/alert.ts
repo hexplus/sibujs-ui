@@ -1,6 +1,10 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { div, type NodeChildren } from "sibujs";
-import { cnReactive } from "../lib/utils";
+import {
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export const alertVariants = cva(
@@ -23,6 +27,11 @@ export const alertVariants = cva(
 	},
 );
 
+/** A value of `Alert`'s `variant` prop. */
+export type AlertVariant = NonNullable<
+	VariantProps<typeof alertVariants>["variant"]
+>;
+
 /**
  * Props for {@link Alert}.
  *
@@ -30,10 +39,13 @@ export const alertVariants = cva(
  * `success` and `warning` color the text with the `--success` / `--warning`
  * tokens from `default.css` (light and dark); a theme of your own must define
  * them.
+ *
+ * `variant` also takes a getter: the Alert restyles itself when it changes
+ * (a status verdict going success, warning, destructive while it is mounted).
  */
 export interface AlertProps
 	extends BaseProps,
-		VariantProps<typeof alertVariants> {
+		ReactiveVariantProps<typeof alertVariants> {
 	/**
 	 * ARIA role of the root. Defaults to `"alert"`, an assertive live region:
 	 * screen readers interrupt to announce it, which suits an error the user
@@ -72,7 +84,7 @@ export function Alert(
 	return div({
 		"data-slot": "alert",
 		role: "alert",
-		class: cnReactive(alertVariants({ variant }), className),
+		class: variantClass(alertVariants, { variant }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;

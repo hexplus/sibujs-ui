@@ -1,8 +1,12 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { button as buttonTag, createId, div, type NodeChildren } from "sibujs";
 import { bindControlled } from "../lib/controlled";
 import { deferOwned, nodeOwner, ownedEffect } from "../lib/lifecycle";
-import { cn, cnReactive } from "../lib/utils";
+import {
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "../lib/utils";
 import {
 	type BaseProps,
 	type ElementWithContext,
@@ -76,9 +80,13 @@ export const tabsListVariants = cva(
 	},
 );
 
+/**
+ * Props for {@link TabsList}. `variant` also takes a getter, which restyles
+ * the list (and its `data-variant`, which the triggers follow) when it changes.
+ */
 export interface TabsListProps
 	extends BaseProps,
-		VariantProps<typeof tabsListVariants> {}
+		ReactiveVariantProps<typeof tabsListVariants> {}
 
 export function TabsList(
 	first?: TabsListProps | NodeChildren,
@@ -90,7 +98,7 @@ export function TabsList(
 		"data-slot": "tabs-list",
 		"data-variant": variant,
 		role: "tablist",
-		class: cnReactive(tabsListVariants({ variant }), className),
+		class: variantClass(tabsListVariants, { variant }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -114,7 +122,7 @@ export function TabsTrigger(
 		role: "tab",
 		type: "button",
 		disabled,
-		class: cn(
+		class: cnReactive(
 			"relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 			"group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
 			"data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",

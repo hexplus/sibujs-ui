@@ -20,7 +20,7 @@ import {
 	nodeOwner,
 	ownedEffect,
 } from "../lib/lifecycle";
-import { cn, cnReactive } from "../lib/utils";
+import { cn, cnReactive, variantClass } from "../lib/utils";
 import { Button } from "./button";
 import { Input } from "./input";
 import { Separator } from "./separator";
@@ -794,8 +794,14 @@ export const sidebarMenuButtonVariants = cva(
 
 export interface SidebarMenuButtonProps extends BaseProps {
 	isActive?: boolean;
-	variant?: "default" | "outline";
-	size?: "default" | "sm" | "lg";
+	/** `"default"` or `"outline"`, or a getter for one: the button restyles itself. */
+	variant?: "default" | "outline" | (() => "default" | "outline");
+	/**
+	 * `"default"`, `"sm"` or `"lg"`, or a getter for one: the button restyles
+	 * itself, and its `data-size` (which the menu's action and badge follow)
+	 * updates with it.
+	 */
+	size?: "default" | "sm" | "lg" | (() => "default" | "sm" | "lg");
 	tooltip?: string | Record<string, unknown>;
 	/**
 	 * Link mode: with `href` the button renders an `<a href>` (no `type`)
@@ -834,7 +840,11 @@ export function SidebarMenuButton(
 		"data-size": size,
 		"data-active": isActive ? "true" : "false",
 		...(isLink ? {} : { type: "button" }),
-		class: cnReactive(sidebarMenuButtonVariants({ variant, size }), className),
+		class: variantClass(
+			sidebarMenuButtonVariants,
+			{ variant, size },
+			className,
+		),
 		nodes,
 		on,
 		...rest,

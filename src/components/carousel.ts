@@ -2,7 +2,7 @@ import { div, type NodeChildren, signal, span } from "sibujs";
 import { ArrowLeftIcon, ArrowRightIcon } from "../icons";
 import { deferOwned, ownedEffect } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonSize, type ButtonVariant } from "./button";
 import {
 	type BaseProps,
 	type ElementWithContext,
@@ -337,8 +337,14 @@ export function CarouselItem(
 // ── CarouselPrevious ─────────────────────────────────────────────────────────
 
 export interface CarouselNavProps extends BaseProps {
-	variant?: ButtonProps["variant"];
-	size?: ButtonProps["size"];
+	/**
+	 * Button variant. A plain value only: the arrow's position classes are
+	 * added to the element once it is placed, and a reactive class would
+	 * replace them.
+	 */
+	variant?: ButtonVariant;
+	/** Button size. A plain value only, as `variant`. */
+	size?: ButtonSize;
 	/**
 	 * Accessible name of the button, rendered as visually hidden text.
 	 * Defaults to `"Previous slide"` on CarouselPrevious and `"Next slide"` on
