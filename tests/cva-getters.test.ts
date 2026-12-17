@@ -14,7 +14,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { div, signal } from "sibujs";
 import * as ssr from "sibujs/ssr";
-import { hydrateInTest } from "sibujs/testing";
+import * as testing from "sibujs/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	Alert,
@@ -248,7 +248,18 @@ describe("a getter class is kept where the user class was merged with cn()", () 
 	});
 });
 
-describe("adopt hydration with getter variants", () => {
+type HydrateInTest = (
+	html: string,
+	app: () => Node,
+	options: { strategy: "adopt" },
+) => Promise<{ container: HTMLElement; mismatches: unknown[]; cleanup(): void }>;
+
+// `renderToStringAsync` and `hydrateInTest` arrived in SibuJS 4.14: the CI
+// compatibility jobs that install an older SibuJS skip this block.
+const hydrateInTest = (testing as unknown as { hydrateInTest?: HydrateInTest }).hydrateInTest as HydrateInTest;
+const supported = typeof ssr.renderToStringAsync === "function" && typeof hydrateInTest === "function";
+
+describe.skipIf(!supported)("adopt hydration with getter variants", () => {
 	const cleanups: Array<() => void> = [];
 	afterEach(() => {
 		for (const cleanup of cleanups.splice(0)) cleanup();
