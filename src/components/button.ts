@@ -4,7 +4,7 @@ import {
 	type ButtonProps as NativeButtonProps,
 	type NodeChildren,
 } from "sibujs";
-import { cnReactive } from "../lib/utils";
+import { type ReactiveVariantProps, variantClass } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export const buttonVariants = cva(
@@ -41,9 +41,23 @@ export const buttonVariants = cva(
 	},
 );
 
+/** A value of `Button`'s `variant` prop. */
+export type ButtonVariant = NonNullable<
+	VariantProps<typeof buttonVariants>["variant"]
+>;
+/** A value of `Button`'s `size` prop. */
+export type ButtonSize = NonNullable<
+	VariantProps<typeof buttonVariants>["size"]
+>;
+
+/**
+ * Props for {@link Button}. `variant` and `size` also take a getter: the
+ * button restyles itself (and updates `data-variant` / `data-size`) when it
+ * changes.
+ */
 export interface ButtonProps
 	extends BaseProps,
-		VariantProps<typeof buttonVariants> {
+		ReactiveVariantProps<typeof buttonVariants> {
 	/**
 	 * A boolean, or a getter the button follows reactively — the same value
 	 * the native `button()` factory accepts. `false` removes the attribute.
@@ -69,7 +83,7 @@ export function Button(
 		"data-slot": "button",
 		"data-variant": variant,
 		"data-size": size,
-		class: cnReactive(buttonVariants({ variant, size }), className),
+		class: variantClass(buttonVariants, { variant, size }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;

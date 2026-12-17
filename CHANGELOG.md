@@ -6,6 +6,70 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.13.0] - Unreleased
+
+### Upgrade notes
+
+- No API removals. Some fixes change what you see:
+  - Text on the primary color reaches 4.5:1 contrast in every theme (see
+    Fixed). In dark mode, the amber, blue, green, orange, purple, red, rose,
+    teal and violet themes put dark text on a light primary, as the yellow
+    theme already did; in light mode, amber, green, orange, red, rose and teal
+    darken the primary. A dark checked `Switch` thumb takes the new
+    `--primary-foreground`. The neutral light `--muted-foreground` and
+    `--destructive` are slightly darker. The `--sidebar-primary` pair (no
+    component of this package draws it; sidebar blocks of your own may) moves
+    with `--primary` in the themes above, except blue and green dark, where
+    `--sidebar-primary` is darker and keeps its light text, and yellow, where
+    the light `--sidebar-primary` is darker and the dark
+    `--sidebar-primary-foreground` is dark. A theme file of your own keeps its
+    values. The old values are in the `src/themes/*.css` of 1.12.0.
+  - A `Badge` with the destructive variant, rendered as a link, keeps a 70%
+    fill on hover in dark mode instead of 90%, where white text measured
+    below 4.5:1.
+
+### Added
+
+- The variant props of `Alert` (`variant`), `Button` (`variant`, `size`),
+  `Toggle` (`variant`, `size`), `TabsList` (`variant`), `Item` (`variant`,
+  `size`), `ItemMedia` (`variant`), `EmptyMedia` (`variant`),
+  `InputGroupAddon` (`align`), `InputGroupButton` (`size`) and
+  `SidebarMenuButton` (`variant`, `size`) take a getter, as `Badge`'s
+  `variant` already did: the classes follow it, also after adopt hydration,
+  and a server render writes its current value. A plain value renders the
+  same classes as before.
+- `variantClass(variants, props, ...extra)` and the `ReactiveVariantProps<T>`
+  type, for components of your own built on `cva`: any variant prop may be a
+  getter, and the result is a static class string when none is. The
+  `AlertVariant`, `ButtonVariant` and `ButtonSize` types are exported.
+- `scripts/check-contrast.mjs` measures the text every component draws, on the
+  fill it draws it on: translucent fills composited over the surface under
+  them, `/90` hovers, `dark:` classes in dark mode only, and icon-only
+  controls at 3:1. A theme text color (with its opacity) that a component uses
+  and no pair measures fails the test suite.
+
+### Fixed
+
+- A getter `class` was dropped by `AlertDialogContent`, `AlertDialogMedia`,
+  `ButtonGroupText`, `ComboboxTrigger`,
+  `ComboboxContent`, `ComboboxList`, `ComboboxItem`, `ComboboxChip`,
+  `CommandItem`, `ContextMenuContent`, `ContextMenuItem`,
+  `ContextMenuCheckboxItem`, `ContextMenuRadioItem`, `ContextMenuSubTrigger`,
+  `ContextMenuSubContent`, `DialogContent`, `DropdownMenuContent`,
+  `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioItem`,
+  `DropdownMenuSubTrigger`, `InputGroupText`, `Kbd`, `NavigationMenuTrigger`,
+  `NavigationMenuLink` and `TabsTrigger`: the element rendered without it.
+  It is merged with the component's classes and stays reactive.
+- Text contrast below 4.5:1 (WCAG 2, 1.4.3): 108 of the 1,104 text rows the
+  check measures (theme file, mode, pair and surface) failed, among them `--primary-foreground` on `--primary` in violet dark (4.06:1,
+  now 5.39:1), amber dark (2.05:1, now 5.45:1) and amber light (3.06:1, now
+  5.40:1), the link variant in blue dark (2.90:1, now 5.96:1),
+  `--muted-foreground` on `--muted` (`Kbd`, `TabsList`; 4.34:1, now 4.51:1),
+  and a destructive menu item's focus fill (3.99:1, now 4.51:1). The yellow
+  theme's link variant (`--primary` as text on white, 1.32:1) is still below:
+  a yellow that reaches 4.5:1 on white is no longer yellow, so the check lists
+  it as a known failure; use another variant for links in that theme.
+
 ## [1.12.0] - 2026-12-16
 
 ### Upgrade notes

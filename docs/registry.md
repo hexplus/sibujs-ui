@@ -125,7 +125,7 @@ Options for every command:
 ```
 src/components/ui/dialog.ts
 src/components/ui/button.ts          ← dialog uses Button
-src/lib/utils.ts                     ← cn(), cnReactive()
+src/lib/utils.ts                     ← cn(), cnReactive(), variantClass()
 src/lib/types.ts                     ← BaseProps, normalizeArgs, toChildren
 src/lib/lifecycle.ts  controlled.ts  aria.ts  scroll-lock.ts  dismissable-layer.ts
 src/lib/icons.ts                     ← the icons components use
@@ -223,7 +223,7 @@ The items:
 
 - **Components** — one per file in `src/components/`, named after it (`button`,
   `dropdown-menu`, …). Run `npx sibujs-ui list` for all of them.
-- **Library** — `utils` (`cn`, `cnReactive`), `types`, `lifecycle`,
+- **Library** — `utils` (`cn`, `cnReactive`, `variantClass`), `types`, `lifecycle`,
   `controlled`, `aria`, `form-control`, `scroll-lock`, `dismissable-layer`,
   `icons`.
 - **Style** — `base`: `base.css` (Tailwind theme bridge, keyframes, custom

@@ -11,7 +11,12 @@ export {
 
 // Icons (1694 lucide icons + aliases)
 export * from "./icons";
-export { cn, cnReactive } from "./lib/utils";
+export {
+	cn,
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "./lib/utils";
 
 // --- Components ---
 
@@ -26,7 +31,7 @@ export {
 	AccordionItem,
 	AccordionTrigger,
 } from "./components/accordion";
-export type { AlertProps } from "./components/alert";
+export type { AlertProps, AlertVariant } from "./components/alert";
 // Alert
 export {
 	Alert,
@@ -83,7 +88,11 @@ export {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "./components/breadcrumb";
-export type { ButtonProps } from "./components/button";
+export type {
+	ButtonProps,
+	ButtonSize,
+	ButtonVariant,
+} from "./components/button";
 // Button
 export { Button, buttonVariants } from "./components/button";
 export type {

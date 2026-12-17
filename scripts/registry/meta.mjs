@@ -70,7 +70,7 @@ export const UI_META = {
 
 /** @type {Record<string, string>} */
 export const LIB_META = {
-	utils: "Class name helpers: cn() and cnReactive() (clsx + tailwind-merge).",
+	utils: "Class name helpers: cn(), cnReactive() and variantClass() (clsx + tailwind-merge).",
 	types: "Shared component props and argument normalization.",
 	lifecycle: "Owner-scoped effects and deferred setup tied to element disposal.",
 	controlled: "Controlled/uncontrolled state binding for component props.",

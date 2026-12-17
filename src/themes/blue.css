@@ -17,9 +17,9 @@
 }
 
 .dark {
-	--primary: oklch(0.488 0.243 264.376);
-	--primary-foreground: oklch(0.97 0.014 254.604);
-	--sidebar-primary: oklch(0.623 0.214 259.815);
+	--primary: oklch(0.68 0.243 264.376);
+	--primary-foreground: oklch(0.2 0.014 254.604);
+	--sidebar-primary: oklch(0.556 0.214 259.815);
 	--sidebar-primary-foreground: oklch(0.97 0.014 254.604);
 	--sidebar-ring: oklch(0.502 0 0);
 }

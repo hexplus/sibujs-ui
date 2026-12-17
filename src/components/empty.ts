@@ -1,6 +1,10 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { div, h1, h2, h3, h4, h5, h6, type NodeChildren } from "sibujs";
-import { cnReactive } from "../lib/utils";
+import {
+	cnReactive,
+	type ReactiveVariantProps,
+	variantClass,
+} from "../lib/utils";
 import { type BaseProps, type HeadingLevel, normalizeArgs } from "./types";
 
 export function Empty(
@@ -52,9 +56,10 @@ export const emptyMediaVariants = cva(
 	},
 );
 
+/** Props for {@link EmptyMedia}. `variant` also takes a getter. */
 export interface EmptyMediaProps
 	extends BaseProps,
-		VariantProps<typeof emptyMediaVariants> {}
+		ReactiveVariantProps<typeof emptyMediaVariants> {}
 
 export function EmptyMedia(
 	first?: EmptyMediaProps | NodeChildren,
@@ -65,7 +70,7 @@ export function EmptyMedia(
 	return div({
 		"data-slot": "empty-icon",
 		"data-variant": variant,
-		class: cnReactive(emptyMediaVariants({ variant }), className),
+		class: variantClass(emptyMediaVariants, { variant }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;

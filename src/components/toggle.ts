@@ -1,8 +1,8 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { button as buttonTag, type NodeChildren } from "sibujs";
 import { bindControlled } from "../lib/controlled";
 import { nodeOwner } from "../lib/lifecycle";
-import { cnReactive } from "../lib/utils";
+import { type ReactiveVariantProps, variantClass } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export const toggleVariants = cva(
@@ -27,9 +27,13 @@ export const toggleVariants = cva(
 	},
 );
 
+/**
+ * Props for {@link Toggle}. `variant` and `size` also take a getter, which
+ * restyles the toggle when it changes.
+ */
 export interface ToggleProps
 	extends BaseProps,
-		VariantProps<typeof toggleVariants> {
+		ReactiveVariantProps<typeof toggleVariants> {
 	pressed?: boolean | (() => boolean);
 	defaultPressed?: boolean;
 	onPressedChange?: (pressed: boolean) => void;
@@ -65,7 +69,7 @@ export function Toggle(
 		type: "button",
 		"aria-pressed": () => String(isPressed()),
 		"data-state": () => (isPressed() ? "on" : "off"),
-		class: cnReactive(toggleVariants({ variant, size }), className),
+		class: variantClass(toggleVariants, { variant, size }, className),
 		nodes,
 		on: {
 			...on,

@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { div, type NodeChildren } from "sibujs";
-import { cn, cnReactive } from "../lib/utils";
+import { cnReactive } from "../lib/utils";
 import { Separator } from "./separator";
 import { type BaseProps, normalizeArgs } from "./types";
 
@@ -54,7 +54,7 @@ export function ButtonGroupText(
 	const { class: className, nodes, ...rest } = props;
 	return div({
 		"data-slot": "button-group-text",
-		class: cn(
+		class: cnReactive(
 			"flex items-center gap-2 rounded-md border bg-muted px-4 text-sm font-medium shadow-xs [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
 			className,
 		),

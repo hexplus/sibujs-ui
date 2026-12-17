@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { type NodeChildren, span } from "sibujs";
-import { cnReactive } from "../lib/utils";
+import { variantClass } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export const badgeVariants = cva(
@@ -12,7 +12,7 @@ export const badgeVariants = cva(
 				secondary:
 					"bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
 				destructive:
-					"bg-destructive text-white focus-visible:ring-destructive dark:bg-destructive/60 [a&]:hover:bg-destructive/90",
+					"bg-destructive text-white focus-visible:ring-destructive dark:bg-destructive/60 [a&]:hover:bg-destructive/90 dark:[a&]:hover:bg-destructive/70",
 				success:
 					"bg-success text-success-foreground focus-visible:ring-success [a&]:hover:bg-success/90",
 				warning:
@@ -52,20 +52,10 @@ export function Badge(
 	const props = normalizeArgs<BadgeProps>(first, second);
 	const { class: className, variant = "default", nodes, ...rest } = props;
 
-	if (typeof variant === "function") {
-		return span({
-			"data-slot": "badge",
-			"data-variant": variant,
-			class: cnReactive(() => badgeVariants({ variant: variant() }), className),
-			nodes,
-			...rest,
-		}) as HTMLElement;
-	}
-
 	return span({
 		"data-slot": "badge",
 		"data-variant": variant,
-		class: cnReactive(badgeVariants({ variant }), className),
+		class: variantClass(badgeVariants, { variant }, className),
 		nodes,
 		...rest,
 	}) as HTMLElement;
