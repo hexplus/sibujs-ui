@@ -42,6 +42,86 @@ const SHORT_MONTHS = [
 	"Dec",
 ];
 
+/** A weekday header: the text shown, and the full name when that is one letter. */
+interface WeekdayName {
+	text: string;
+	full?: string;
+}
+
+/** The names and caption format of one language. */
+interface LocaleNames {
+	tag: string;
+	weekdays: WeekdayName[];
+	months: () => string[];
+	caption: Intl.DateTimeFormat;
+}
+
+/**
+ * A language the runtime can format, or English. `Intl` throws on a malformed
+ * tag, and formats an unknown language in the host's own, so a server and a
+ * browser would show different names.
+ */
+function supportedLocale(locale: string): string {
+	const tag = locale.replace(/_/g, "-");
+	try {
+		if (Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0) return tag;
+	} catch {
+		// Malformed: English too.
+	}
+	return "en";
+}
+
+/**
+ * The most letters of a weekday name that fit a day column at the default cell
+ * size (measured in Chromium, Firefox and WebKit over the locales they ship).
+ */
+const MAX_WEEKDAY_LETTERS = 3;
+
+function createLocaleNames(tag: string): LocaleNames {
+	// The grid is Gregorian, so the names are too, also where a locale defaults
+	// to another calendar (`fa-IR`, `th-TH`).
+	const format = (options: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat(tag, { ...options, calendar: "gregory" });
+	const weekdays = (weekday: "short" | "narrow" | "long") => {
+		const names = format({ weekday });
+		// January 1st, 2023 was a Sunday.
+		return WEEKDAYS.map((_, i) => names.format(new Date(2023, 0, 1 + i)));
+	};
+	const short = weekdays("short");
+	// Marks drawn over a letter and a closing period take next to no width.
+	const fits = short.every(
+		(name) =>
+			Array.from(name.replace(/\p{Mn}|\.$/gu, "")).length <=
+			MAX_WEEKDAY_LETTERS,
+	);
+	const full = fits ? [] : weekdays("long");
+	let months: string[] | undefined;
+	return {
+		tag,
+		weekdays: (fits ? short : weekdays("narrow")).map((text, i) => ({
+			text,
+			full: full[i],
+		})),
+		months: () => {
+			if (!months) {
+				const names = format({ month: "short" });
+				months = SHORT_MONTHS.map((_, i) => names.format(new Date(2023, i, 1)));
+			}
+			return months;
+		},
+		caption: format({ month: "long", year: "numeric" }),
+	};
+}
+
+/** What a weekday header holds: its text, or a letter plus its spoken name. */
+function weekdayContent({ text, full }: WeekdayName): Node[] {
+	if (!full) return [document.createTextNode(text)];
+	return [
+		span({ "aria-hidden": "true" }, text) as Node,
+		span({ class: "sr-only" }, full) as Node,
+	];
+}
+
 function daysInMonth(year: number, month: number): number {
 	return new Date(year, month + 1, 0).getDate();
 }
@@ -87,11 +167,19 @@ export type CalendarProps = BaseProps & {
 	endYear?: number;
 	/**
 	 * Language of the caption, the weekday headers and the month names, as a
-	 * BCP 47 tag (`"es"`, `"pt-BR"`): one language in all three, and the same
-	 * text on the server as in the browser. Without it the names are English
-	 * and the `"label"` caption follows the locale of whoever renders it, so
-	 * the server's can differ from the browser's. `weekdayLabels` and
-	 * `monthLabels` win over it. A getter stays reactive.
+	 * BCP 47 tag (`"es"`, `"pt-BR"`; `"pt_BR"` is read as that): one language
+	 * in all three. A malformed tag, or a language the runtime does not know,
+	 * gives English. Where the short weekday names are too long for a column
+	 * (Arabic, Hebrew), the header shows one letter and screen readers get the
+	 * full name. `weekdayLabels` and `monthLabels` win over it. A getter stays
+	 * reactive.
+	 *
+	 * The language no longer depends on the machine, so a server and a browser
+	 * agree on it. The spelling comes from each runtime's own locale data: two
+	 * versions can abbreviate a name differently, and one may lack a language.
+	 *
+	 * Without `locale` the names are English and the `"label"` caption follows
+	 * the locale of whoever renders it, server or browser.
 	 */
 	locale?: string | (() => string);
 	/**
@@ -162,38 +250,31 @@ export function Calendar(
 		...rest
 	} = props;
 
-	/** The labels to show now: the caller's, with the defaults filling gaps. */
-	const readLabels = (
-		labels: string[] | (() => string[]) | undefined,
-		defaults: string[],
-	): string[] => {
-		const given = typeof labels === "function" ? labels() : labels;
-		return defaults.map((d, i) => given?.[i] ?? d);
+	/** The names of the current `locale`, kept until it changes; null without one. */
+	let localeNames: LocaleNames | null = null;
+	const readNames = (): LocaleNames | null => {
+		const given = typeof locale === "function" ? locale() : locale;
+		if (!given) return null;
+		const tag = supportedLocale(given);
+		if (localeNames?.tag !== tag) localeNames = createLocaleNames(tag);
+		return localeNames;
 	};
-	const readLocale = () => (typeof locale === "function" ? locale() : locale);
-	/**
-	 * Format in `locale`. The grid is Gregorian, so the names are too, also
-	 * where a locale defaults to another calendar (`fa-IR`, `th-TH`).
-	 */
-	const formatIn = (tag: string, options: Intl.DateTimeFormatOptions) =>
-		new Intl.DateTimeFormat(tag, { ...options, calendar: "gregory" });
-	const readWeekdays = () => {
-		const tag = readLocale();
-		if (!tag) return readLabels(weekdayLabels, WEEKDAYS);
-		const names = formatIn(tag, { weekday: "short" });
-		// January 1st, 2023 was a Sunday.
-		return readLabels(
-			weekdayLabels,
-			WEEKDAYS.map((_, i) => names.format(new Date(2023, 0, 1 + i))),
-		);
+	/** The names to show now: the caller's, with the defaults filling gaps. */
+	const readWeekdays = (): WeekdayName[] => {
+		const names = readNames()?.weekdays;
+		const given =
+			typeof weekdayLabels === "function" ? weekdayLabels() : weekdayLabels;
+		return WEEKDAYS.map((fallback, i) => {
+			const text = given?.[i];
+			return text != null ? { text } : (names?.[i] ?? { text: fallback });
+		});
 	};
-	const readMonths = () => {
-		const tag = readLocale();
-		if (!tag) return readLabels(monthLabels, SHORT_MONTHS);
-		const names = formatIn(tag, { month: "short" });
-		return readLabels(
-			monthLabels,
-			SHORT_MONTHS.map((_, i) => names.format(new Date(2023, i, 1))),
+	const readMonths = (): string[] => {
+		const names = readNames()?.months();
+		const given =
+			typeof monthLabels === "function" ? monthLabels() : monthLabels;
+		return SHORT_MONTHS.map(
+			(fallback, i) => given?.[i] ?? names?.[i] ?? fallback,
 		);
 	};
 
@@ -481,13 +562,13 @@ export function Calendar(
 				const label = captionElements[i].querySelector(
 					"[data-slot=calendar-caption-label]",
 				) as HTMLElement;
-				if (label) {
-					const tag = readLocale();
-					const options = { month: "long", year: "numeric" } as const;
-					label.textContent = tag
-						? formatIn(tag, options).format(date)
-						: date.toLocaleString("default", options);
-				}
+				if (label)
+					label.textContent =
+						readNames()?.caption.format(date) ??
+						date.toLocaleString("default", {
+							month: "long",
+							year: "numeric",
+						});
 			}
 		}
 	}
@@ -524,8 +605,11 @@ export function Calendar(
 		const firstDay = new Date(year, month, 1).getDay();
 
 		// Not `innerHTML = ""`: a server DOM has no HTML parser, and this runs
-		// while the calendar is built, so also during a server render.
-		container.replaceChildren();
+		// while the calendar is built, so also during a server render. The first
+		// render has nothing to clear: in an adopting hydration the grid holds the
+		// server's cells, which the ones built here take over in place, and
+		// clearing them there lost the weekday header.
+		if (weekdayHeaders.has(container)) container.replaceChildren();
 
 		// Weekday headers
 		const headers = readWeekdays().map(
@@ -542,7 +626,7 @@ export function Calendar(
 							height: "var(--cell-size)",
 						},
 					},
-					wd,
+					weekdayContent(wd),
 				) as HTMLElement,
 		);
 		weekdayHeaders.set(container, headers);
@@ -887,7 +971,8 @@ export function Calendar(
 		let firstLabels = true;
 		ownedEffect(el, () => {
 			const weekdays = readWeekdays();
-			const months = readMonths();
+			// Only a dropdown caption shows month names.
+			const months = captionLayout === "dropdown" ? readMonths() : [];
 			if (firstLabels) {
 				// Already read by the render below.
 				firstLabels = false;
@@ -896,7 +981,7 @@ export function Calendar(
 			untracked(() => {
 				for (const cells of weekdayHeaders.values())
 					cells.forEach((cell, i) => {
-						cell.textContent = weekdays[i];
+						cell.replaceChildren(...weekdayContent(weekdays[i]));
 					});
 				for (const items of monthItemLists)
 					items.forEach((item, i) => {

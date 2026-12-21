@@ -11,14 +11,22 @@ This project follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `Calendar` takes `locale` (`"es"`, or a getter): the caption, the weekday
-  headers and the month names in one language, and the same text on the server
-  as in the browser. Before, the `"label"` caption followed the browser's
-  locale beside English weekdays, and a server render used the server's.
-  `weekdayLabels` and `monthLabels` win over it. Without `locale` nothing
-  changes.
+  headers and the month names in one language, the same on the server and in the
+  browser. Before, the `"label"` caption followed the browser's locale beside
+  English weekdays, and a server render used the server's.
+  - A malformed tag, or a language the runtime does not know, gives English.
+    `"es_ES"` is read as `"es-ES"`.
+  - Where the short weekday names do not fit a column (Arabic, Hebrew, Thai),
+    the header shows one letter and screen readers get the full name.
+  - The spelling comes from each runtime's locale data, so two versions can
+    abbreviate a name differently. Pass `weekdayLabels` / `monthLabels`, which
+    win over `locale`, for exact text.
+  - Without `locale` nothing changes.
 
 ### Fixed
 
+- `Calendar` lost its weekday header when the page adopted server markup
+  (`hydrate()` with `strategy: "adopt"`).
 - Icons with a getter prop (`class`, `aria-label`, `style`, `data-*`, ...)
   never released it: the signal kept the icon, and the page it had been on, in
   memory after `unmount()`, and went on writing to it. The bindings now end

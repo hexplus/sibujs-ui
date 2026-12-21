@@ -60,6 +60,25 @@ describe("an icon's getter props end with it", () => {
 		expect(getSubscriberCount(label)).toBe(0);
 	});
 
+	it("showing and hiding an icon many times leaves one binding at most", async () => {
+		const [label] = signal("Open");
+		const [show, setShow] = signal(false);
+		const { unmount } = mount(
+			() => div([when(show, () => CheckIcon({ "aria-label": () => label() }))]),
+			host(),
+		);
+		await settle();
+		for (let i = 0; i < 50; i++) {
+			setShow(true);
+			await settle();
+			expect(getSubscriberCount(label)).toBe(1);
+			setShow(false);
+			await settle();
+			expect(getSubscriberCount(label)).toBe(0);
+		}
+		unmount();
+	});
+
 	it("Spinner, which is an icon, releases its getters", () => {
 		const [label] = signal("Loading");
 		const { unmount } = mount(

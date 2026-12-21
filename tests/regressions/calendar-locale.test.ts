@@ -2,7 +2,7 @@
 // weekday names. `locale` puts the caption, weekdays and months in one
 // language; without it nothing changes.
 import { signal } from "sibujs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Calendar, type CalendarProps } from "../../src/index";
 
 const settle = async () => {
@@ -76,9 +76,106 @@ describe("Calendar locale", () => {
 		}
 	});
 
-	it("navigation keeps the locale", () => {
-		const cal = mount({ locale: "es" });
+	it("several months keep it when navigation crosses December", () => {
+		const cal = mount({ locale: "es", numberOfMonths: 2 });
+		const captions = () =>
+			Array.from(
+				cal.querySelectorAll("[data-slot=calendar-caption-label]"),
+				(n) => n.textContent,
+			);
+		expect(captions()).toEqual(["diciembre de 2026", "enero de 2027"]);
 		cal.querySelector<HTMLElement>("[data-slot=calendar-nav-next]")?.click();
-		expect(caption(cal)).toBe("enero de 2027");
+		expect(captions()).toEqual(["enero de 2027", "febrero de 2027"]);
+		expect(weekdays(cal)[0]).toBe("dom");
+	});
+});
+
+describe("Calendar locale the runtime cannot use", () => {
+	// A runtime formats an unknown language in the host's own. This one's host
+	// is French, whatever machine runs the test.
+	const Real = Intl.DateTimeFormat;
+	beforeEach(() => {
+		const known = (tag?: string | string[]) =>
+			Real.supportedLocalesOf(tag ?? []).length > 0;
+		const FrenchHost = function (
+			tag?: string,
+			options?: Intl.DateTimeFormatOptions,
+		) {
+			return new Real(known(tag) ? tag : "fr", options);
+		};
+		FrenchHost.supportedLocalesOf = Real.supportedLocalesOf;
+		Intl.DateTimeFormat = FrenchHost as unknown as typeof Real;
+	});
+	afterEach(() => {
+		Intl.DateTimeFormat = Real;
+	});
+
+	it.each(["zz-ZZ", "x", "not a locale", "en_US.UTF-8"])(
+		"%s gives English, not an error or the host's language",
+		(locale) => {
+			const cal = mount({ locale });
+			expect(caption(cal)).toBe("December 2026");
+			expect(weekdays(cal).slice(0, 2)).toEqual(["Sun", "Mon"]);
+		},
+	);
+
+	it("reads an underscore as a hyphen", () => {
+		expect(caption(mount({ locale: "es_ES" }))).toBe("diciembre de 2026");
+	});
+
+	it("a getter that turns malformed, and back, keeps the Calendar working", async () => {
+		const [locale, setLocale] = signal("es");
+		const cal = mount({ locale });
+		setLocale("%%");
+		await settle();
+		expect(caption(cal)).toBe("December 2026");
+		expect(weekdays(cal)[0]).toBe("Sun");
+		setLocale("es");
+		await settle();
+		expect(caption(cal)).toBe("diciembre de 2026");
+		expect(weekdays(cal)[0]).toBe("dom");
+	});
+});
+
+describe("Calendar locale with long weekday names", () => {
+	it("shows one letter, and keeps the full name for screen readers", () => {
+		const cal = mount({ locale: "ar" });
+		const sunday = cal.querySelector("[data-slot=calendar-grid] > div > div");
+		const letter = sunday?.querySelector("[aria-hidden=true]");
+		expect(letter?.textContent).toHaveLength(1);
+		expect(sunday?.querySelector(".sr-only")?.textContent).toBe("الأحد");
+	});
+
+	it("switching between a long and a short language replaces the header content", async () => {
+		const [locale, setLocale] = signal("ar");
+		const cal = mount({ locale });
+		setLocale("en");
+		await settle();
+		expect(weekdays(cal)).toEqual(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+		expect(cal.querySelector("[data-slot=calendar-grid] .sr-only")).toBeNull();
+	});
+});
+
+describe("Calendar locale work", () => {
+	it("builds its formatters once per language, and no month names without a dropdown", async () => {
+		const Real = Intl.DateTimeFormat;
+		const spy = vi
+			.spyOn(Intl, "DateTimeFormat")
+			.mockImplementation(function (tag, options) {
+				return new Real(tag, options);
+			} as typeof Real);
+		(Intl.DateTimeFormat as { supportedLocalesOf: unknown }).supportedLocalesOf =
+			Real.supportedLocalesOf;
+		const [locale, setLocale] = signal("es");
+		const cal = mount({ locale, numberOfMonths: 3 });
+		const built = spy.mock.calls.length;
+		expect(built).toBe(2); // weekdays, caption
+		for (let i = 0; i < 5; i++)
+			cal.querySelector<HTMLElement>("[data-slot=calendar-nav-next]")?.click();
+		expect(spy.mock.calls.length).toBe(built);
+		setLocale("en");
+		await settle();
+		expect(spy.mock.calls.length).toBe(built + 2);
+		spy.mockRestore();
 	});
 });
