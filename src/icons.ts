@@ -8,7 +8,7 @@
  * https://github.com/lucide-icons/lucide/blob/main/LICENSE
  */
 
-import { bindDynamic } from "sibujs";
+import { bindDynamic, registerDisposer } from "sibujs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -57,6 +57,20 @@ function styleText(value: unknown): unknown {
 		.join("; ");
 }
 
+/**
+ * Write one attribute through the framework's writer. A getter's binding ends
+ * with the icon: `bindDynamic` leaves that to its caller, and a binding never
+ * ended keeps the icon, and the page it was on, in memory.
+ */
+function bindProp(svg: SVGSVGElement, name: string, value: unknown): void {
+	const teardown = bindDynamic(
+		svg as unknown as HTMLElement,
+		name,
+		value as string | (() => unknown),
+	);
+	if (typeof value === "function") registerDisposer(svg, teardown);
+}
+
 function createSvg(props: IconProps = {}): SVGSVGElement {
 	const svg = document.createElementNS(SVG_NS, "svg");
 	const size = props.size ?? 24;
@@ -72,7 +86,7 @@ function createSvg(props: IconProps = {}): SVGSVGElement {
 	if (typeof props.class === "string" && props.class)
 		svg.setAttribute("class", props.class);
 	else if (typeof props.class === "function")
-		bindDynamic(svg as unknown as HTMLElement, "class", props.class);
+		bindProp(svg, "class", props.class);
 
 	// An explicit `aria-hidden` wins over a label: `true` / `"true"` hides
 	// the icon whatever names it. A labelled icon that is not hidden is
@@ -93,12 +107,10 @@ function createSvg(props: IconProps = {}): SVGSVGElement {
 		if (OWN_PROPS.has(key)) continue;
 		const value = props[key];
 		if (value === undefined) continue;
-		bindDynamic(
-			svg as unknown as HTMLElement,
+		bindProp(
+			svg,
 			key,
-			(key === "style" && typeof value !== "function"
-				? styleText(value)
-				: value) as string | (() => unknown),
+			key === "style" && typeof value !== "function" ? styleText(value) : value,
 		);
 	}
 

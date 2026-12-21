@@ -48,7 +48,7 @@ export function DropdownMenu(
 
 	const el = div({
 		"data-slot": "dropdown-menu",
-		style: "position: relative; display: inline-block",
+		style: { position: "relative", display: "inline-block" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -659,7 +659,7 @@ export function DropdownMenuSub(
 
 	const el = div({
 		"data-slot": "dropdown-menu-sub",
-		style: "position: relative",
+		style: { position: "relative" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

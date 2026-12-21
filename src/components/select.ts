@@ -72,7 +72,7 @@ export function Select(
 	const el = div({
 		"data-slot": "select",
 		"data-disabled": flagAttr(disabled, "true"),
-		style: "position: relative; display: inline-block",
+		style: { position: "relative", display: "inline-block" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

@@ -6,6 +6,42 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `Calendar` takes `locale` (`"es"`, or a getter): the caption, the weekday
+  headers and the month names in one language, the same on the server and in the
+  browser. Before, the `"label"` caption followed the browser's locale beside
+  English weekdays, and a server render used the server's.
+  - A malformed tag, or a language the runtime does not know, gives English.
+    `"es_ES"` is read as `"es-ES"`.
+  - Where the short weekday names do not fit a column (Arabic, Hebrew, Thai),
+    the header shows one letter and screen readers get the full name.
+  - The spelling comes from each runtime's locale data, so two versions can
+    abbreviate a name differently. Pass `weekdayLabels` / `monthLabels`, which
+    win over `locale`, for exact text.
+  - Without `locale` nothing changes.
+
+### Fixed
+
+- `Calendar` lost its weekday header when the page adopted server markup
+  (`hydrate()` with `strategy: "adopt"`).
+- Icons with a getter prop (`class`, `aria-label`, `style`, `data-*`, ...)
+  never released it: the signal kept the icon, and the page it had been on, in
+  memory after `unmount()`, and went on writing to it. The bindings now end
+  with the icon.
+- Components rendered wrong under a Content-Security-Policy without
+  `'unsafe-inline'` for styles (`style-src 'self'`): closed dialogs, sheets and
+  drawers showed, popovers and menus lost their positioning context, and the
+  native inputs behind `Checkbox`, `Switch`, `RadioGroup` and `Select` appeared
+  next to them. Components now set their styles through CSSOM, which that policy
+  allows. A `style` passed to an icon, or passed as text to any component, also
+  needs a SibuJS release after 5.3.0.
+  - Still blocked by such a policy: the `<style>` element `ChartContainer`
+    renders for its colors, and inline styles in server-rendered HTML until the
+    page hydrates.
+
 ## [1.14.0] - 2026-12-20
 
 ### Upgrade notes

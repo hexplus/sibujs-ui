@@ -129,6 +129,22 @@ jobs:
       - name: Test against SibuJS ${{ matrix.sibujs }}
         run: npm test -- --run
 
+  # A real Content-Security-Policy and real layout, which jsdom has neither of.
+  browser:
+    name: Browsers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Build and test
+        run: npm run test:browser
+
   audit:
     name: Audit (production deps)
     runs-on: ubuntu-latest
