@@ -37,7 +37,8 @@ export interface ToggleProps
 	pressed?: boolean | (() => boolean);
 	defaultPressed?: boolean;
 	onPressedChange?: (pressed: boolean) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the toggle follows reactively. */
+	disabled?: boolean | (() => boolean);
 }
 
 export function Toggle(

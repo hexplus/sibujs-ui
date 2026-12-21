@@ -412,7 +412,10 @@ state only.
 Components ship ARIA roles, states and id wiring — `Dialog` and `AlertDialog`
 generate per-instance ids so `aria-labelledby` / `aria-describedby` resolve to
 their own title and description, and a reference is dropped rather than left
-dangling when the element is absent. This is not a claim of full WCAG
+dangling when the element is absent. `Toaster` announces each toast, an error at
+once and any other when the reader is idle. `Alert` announces nothing by
+default: pass `role: "alert"` or `role: "status"` for one that should. This is
+not a claim of full WCAG
 conformance; audit your own application.
 
 ## Releasing

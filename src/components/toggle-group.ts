@@ -1,6 +1,7 @@
 import type { VariantProps } from "class-variance-authority";
 import { button as buttonTag, div, type NodeChildren, signal } from "sibujs";
 import { bindGetterControlled } from "../lib/controlled";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import { deferOwned, nodeOwner, ownedEffect } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
 import { toggleVariants } from "./toggle";
@@ -24,14 +25,16 @@ export interface ToggleGroupProps
 	defaultValue?: string | string[];
 	onValueChange?: (value: string | string[]) => void;
 	spacing?: number;
-	disabled?: boolean;
+	/** A boolean, or a getter the group (every item) follows reactively. */
+	disabled?: Flag;
 }
 
 export interface ToggleGroupItemProps
 	extends BaseProps,
 		VariantProps<typeof toggleVariants> {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function ToggleGroup(
@@ -62,7 +65,7 @@ export function ToggleGroup(
 		"data-variant": variant,
 		"data-size": size,
 		"data-spacing": String(spacing),
-		"data-disabled": disabled ? "true" : undefined,
+		"data-disabled": flagAttr(disabled, "true"),
 		role: "group",
 		style: { "--gap": String(spacing) } as Record<string, string>,
 		class: cnReactive(
@@ -81,7 +84,8 @@ export function ToggleGroup(
 		size,
 		spacing,
 		type,
-		disabled,
+		/** The group's `disabled`, read when it is needed. */
+		disabled: () => isOn(disabled),
 		value,
 		/** Ask for `next`; only an uncontrolled group changes on its own. */
 		commit: (next: string | string[]) => {
@@ -127,6 +131,10 @@ export function ToggleGroupItem(
 		size: ToggleGroupItemProps["size"];
 	}>({ variant: itemVariant ?? "default", size: itemSize ?? "default" });
 
+	const [groupDisabled, setGroupDisabled] = signal<(() => boolean) | undefined>(
+		undefined,
+	);
+
 	const el = buttonTag({
 		"data-slot": "toggle-group-item",
 		"data-value": itemValue,
@@ -136,7 +144,9 @@ export function ToggleGroupItem(
 		"data-size": () => style().size || "default",
 		"data-spacing": "0",
 		type: "button",
-		disabled: itemDisabled,
+		// The item's own `disabled`, or its group's once it joins one; either
+		// may be a getter.
+		disabled: () => isOn(itemDisabled) || !!groupDisabled()?.(),
 		class: cnReactive(
 			() => toggleVariants(style()),
 			"w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
@@ -157,8 +167,9 @@ export function ToggleGroupItem(
 			size: ctx.size ?? itemSize ?? "default",
 		});
 		el.setAttribute("data-spacing", String(ctx.spacing ?? 0));
-		// The content attribute, which the server DOM also implements.
-		if (ctx.disabled) el.setAttribute("disabled", "");
+		// The group's `disabled` joins the item's own (see the tag's binding).
+		// An updater, so the signal holds `ctx.disabled` itself.
+		setGroupDisabled(() => ctx.disabled);
 		const current = ctx.value();
 		const isOn =
 			ctx.type === "multiple"
@@ -175,7 +186,7 @@ export function ToggleGroupItem(
 		const groupEl = el.closest("[data-slot=toggle-group]");
 		if (!groupEl) return;
 		const ctx = (groupEl as ElementWithContext).__toggleGroup;
-		if (!ctx || ctx.disabled || itemDisabled) return;
+		if (!ctx || ctx.disabled?.() || isOn(itemDisabled)) return;
 
 		const current = ctx.value();
 		if (ctx.type === "multiple") {

@@ -8,6 +8,7 @@ import {
 	untracked,
 } from "sibujs";
 import { SearchIcon } from "../icons";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import { deferOwned, ownedEffect } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
 import {
@@ -152,7 +153,8 @@ export function Command(
 
 export interface CommandInputProps extends BaseProps {
 	placeholder?: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the input follows reactively. */
+	disabled?: Flag;
 	/**
 	 * The search text. Filters the items on first render.
 	 *
@@ -343,7 +345,8 @@ export function CommandGroup(
 // ── CommandItem ──────────────────────────────────────────────────────────────
 
 export interface CommandItemProps extends BaseProps {
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 	value?: string;
 	onSelect?: (value: string) => void;
 }
@@ -365,7 +368,7 @@ export function CommandItem(
 
 	const el = div({
 		"data-slot": "command-item",
-		"data-disabled": disabled ? "true" : undefined,
+		"data-disabled": flagAttr(disabled, "true"),
 		"data-value": value,
 		"data-selected": "false",
 		"data-hidden": "false",
@@ -378,7 +381,7 @@ export function CommandItem(
 		on: {
 			...on,
 			click: (ev: Event) => {
-				if (disabled) return;
+				if (isOn(disabled)) return;
 				const val =
 					value ?? (ev.currentTarget as HTMLElement).textContent ?? "";
 				onSelect?.(val);

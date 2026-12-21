@@ -1,5 +1,6 @@
 import { div, type NodeChildren } from "sibujs";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import { nodeOwner, ownedEffect } from "../lib/lifecycle";
 import { cn, cnReactive } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
@@ -15,7 +16,8 @@ export interface SliderProps extends BaseProps {
 	min?: number;
 	max?: number;
 	step?: number;
-	disabled?: boolean;
+	/** A boolean, or a getter the slider follows reactively. */
+	disabled?: Flag;
 	orientation?: "horizontal" | "vertical";
 	onValueChange?: (value: number[]) => void;
 }
@@ -44,7 +46,7 @@ export function Slider(
 
 	const range = div({
 		"data-slot": "slider-range",
-		"data-disabled": disabled ? "" : undefined,
+		"data-disabled": flagAttr(disabled, ""),
 		class: cn(
 			"absolute bg-primary",
 			orientation === "horizontal" ? "h-full" : "w-full",
@@ -55,7 +57,7 @@ export function Slider(
 		{
 			"data-slot": "slider-track",
 			"data-orientation": orientation,
-			"data-disabled": disabled ? "" : undefined,
+			"data-disabled": flagAttr(disabled, ""),
 			class: cn(
 				"relative grow overflow-hidden rounded-full bg-muted",
 				orientation === "horizontal" ? "h-1.5 w-full" : "h-full w-1.5",
@@ -68,7 +70,7 @@ export function Slider(
 		{
 			"data-slot": "slider",
 			"data-orientation": orientation,
-			"data-disabled": disabled ? "" : undefined,
+			"data-disabled": flagAttr(disabled, ""),
 			class: cnReactive(
 				"relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50",
 				orientation === "vertical" ? "h-full min-h-44 w-auto flex-col" : "",
@@ -102,15 +104,15 @@ export function Slider(
 	const createThumb = (i: number): HTMLElement => {
 		const thumb = div({
 			"data-slot": "slider-thumb",
-			tabindex: disabled ? undefined : "0",
+			tabindex: flagAttr(disabled, undefined, "0"),
 			role: "slider",
 			"aria-valuemin": String(min),
 			"aria-valuemax": String(max),
 			"aria-orientation": orientation,
 			// A disabled slider says so to assistive tech (the thumb is the
 			// `role="slider"` element) and to `data-[disabled]` styles.
-			"aria-disabled": disabled ? "true" : undefined,
-			"data-disabled": disabled ? "" : undefined,
+			"aria-disabled": flagAttr(disabled, "true"),
+			"data-disabled": flagAttr(disabled, ""),
 			class:
 				"block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50",
 		}) as HTMLElement;
@@ -134,7 +136,7 @@ export function Slider(
 		};
 
 		thumb.addEventListener("pointerdown", (ev: PointerEvent) => {
-			if (disabled) return;
+			if (isOn(disabled)) return;
 			dragging = true;
 			thumb.setPointerCapture(ev.pointerId);
 		});
@@ -149,7 +151,7 @@ export function Slider(
 		});
 
 		thumb.addEventListener("keydown", (ev: KeyboardEvent) => {
-			if (disabled) return;
+			if (isOn(disabled)) return;
 			const current = values()[i] ?? min;
 			if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
 				ev.preventDefault();

@@ -6,6 +6,61 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.14.0] - 2026-12-20
+
+### Upgrade notes
+
+- `Alert` has no `role` by default; it was `role="alert"`, an assertive live
+  region, also around a static note. Where screen readers should announce one,
+  pass `role: "alert"` (an error the user must act on now) or
+  `role: "status"` (a notice that can wait), and look at your `destructive`
+  Alerts first. A test that finds an Alert by `role="alert"` needs the role
+  passed, or another query.
+- Toasts are announced to screen readers (see Added). Remove a live region of
+  your own that repeats them, or they are announced twice; to keep yours, pass
+  `"aria-live": "off"` to `Toaster`. For a second the announced text is in the
+  page twice, so a test that finds a toast by its text should look inside
+  `[data-slot=toast]`.
+
+### Added
+
+- `Toaster` announces each toast's title and description, once, through two
+  visually hidden live regions it renders with the stack: `assertive` for the
+  `error` variant, `polite` for the others. The close and action buttons are
+  not read out, and the same text twice is announced twice. Passing `role` or
+  `aria-live` to `Toaster` replaces the regions, so `Toaster({ role: "status" })`
+  behaves as before.
+- `Input({ type: "number", steppers: false })` leaves out the step buttons and
+  returns the `<input>`, as every other `type` does.
+- `disabled` takes a getter on every component that has the prop, as it does
+  on `Button`: `Input`, `Textarea`, `Checkbox`, `Switch`, `Toggle`,
+  `TabsTrigger`, `NativeSelect`, `NativeSelectOption`, `NativeSelectOptGroup`,
+  `Field` (also its `invalid`), `RadioGroup` and `RadioGroupItem`, `Select` and
+  `SelectItem`, `Combobox`, `ComboboxInput` and `ComboboxItem`, `ToggleGroup`
+  and `ToggleGroupItem`, `Slider`, `InputOTP`, `Collapsible`, `AccordionItem`,
+  `CommandInput` and `CommandItem`, `ResizableHandle`, and the plain, checkbox
+  and radio items of `DropdownMenu`, `ContextMenu` and `Menubar`. The
+  attributes (`disabled`, `data-disabled`, `aria-disabled`, `tabindex`), the
+  hidden form inputs and the click and key handlers follow it. Enabling a
+  `Combobox` again leaves a part disabled by its own prop disabled.
+
+### Fixed
+
+- A getter `disabled` returning `false` left the step buttons of
+  `Input({ type: "number" })`, and `Checkbox` and `Switch`, doing nothing when
+  clicked: they tested the prop instead of its current value.
+- The step buttons of `Input({ type: "number", readonly: true })` changed the
+  value; a read-only input is no longer stepped, as with the browser's own
+  spin buttons.
+
+### Documentation
+
+- `Input({ type: "number" })` returns a wrapper (`div[data-slot=input-number]`):
+  the JSDoc says which props reach the input and how to get at it.
+- `TableCell` and `TableHead` keep their content on one line
+  (`whitespace-nowrap`): the JSDoc shows how a cell wraps long text
+  (`class: "whitespace-normal"`).
+
 ## [1.13.0] - 2026-12-16
 
 ### Upgrade notes

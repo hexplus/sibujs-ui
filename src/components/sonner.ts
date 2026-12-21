@@ -27,6 +27,8 @@ interface ToastData {
 	duration?: number;
 	action?: { label: string; onClick: () => void };
 	onDismiss?: () => void;
+	/** Already written to a live region: a toast is announced once. */
+	announced?: boolean;
 }
 
 let toastId = 0;
@@ -49,6 +51,60 @@ const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>();
 /** Rendered toast elements by id, for the container they were built for. */
 const toastElements = new Map<number, HTMLElement>();
 let elementsContainer: HTMLElement | null = null;
+
+/**
+ * Each Toaster's live regions, rendered empty with it: screen readers announce
+ * a change inside a region they already know, not reliably one that arrives
+ * with its text. The text is a copy, so the toast's own buttons are not read
+ * out, and it goes away once announced, so it is not found next to the toast.
+ */
+interface LiveRegions {
+	polite: HTMLElement;
+	assertive: HTMLElement;
+}
+const liveRegions = new WeakMap<HTMLElement, LiveRegions>();
+const ANNOUNCEMENT_MS = 1000;
+let announcementTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Empty the regions of `container`, or the ones on screen. */
+function clearAnnouncements(container = toasterContainer) {
+	clearTimeout(announcementTimer);
+	announcementTimer = undefined;
+	const regions = container && liveRegions.get(container);
+	regions?.polite.replaceChildren();
+	regions?.assertive.replaceChildren();
+}
+
+/**
+ * Announce a toast's title and description: an error interrupts, any other
+ * variant waits. Each toast adds a node of its own, so the same text twice is
+ * announced twice, and an earlier toast is not read again.
+ */
+function announce(container: HTMLElement, t: ToastData) {
+	const regions = liveRegions.get(container);
+	if (!regions || t.announced) return;
+	t.announced = true;
+	const lines = [t.title, t.description].filter(Boolean) as string[];
+	if (lines.length === 0) return;
+	regions[t.variant === "error" ? "assertive" : "polite"].append(
+		div(lines.map((line) => p(line))) as HTMLElement,
+	);
+	clearTimeout(announcementTimer);
+	announcementTimer = setTimeout(
+		() => clearAnnouncements(container),
+		ANNOUNCEMENT_MS,
+	);
+}
+
+/** An empty, visually hidden live region. */
+function liveRegion(politeness: "polite" | "assertive"): HTMLElement {
+	return div({
+		"data-slot": "toaster-announcer",
+		"aria-live": politeness,
+		"aria-atomic": "false",
+		class: "sr-only",
+	}) as HTMLElement;
+}
 
 function clearDismissTimer(id: number) {
 	const timer = dismissTimers.get(id);
@@ -96,13 +152,19 @@ function renderToasts() {
 		if (!toastEl) {
 			toastEl = createToastElement(t);
 			toastElements.set(t.id, toastEl);
+			announce(container, t);
 		}
 		startDismissTimer(t);
 		const atIndex = container.children[index] ?? null;
 		if (atIndex !== toastEl) container.insertBefore(toastEl, atIndex);
 	});
-	while (container.children.length > visibleToasts.length) {
-		container.lastElementChild?.remove();
+	// The live regions stay after the last toast.
+	const end = liveRegions.get(container)?.polite ?? null;
+	let extra: Element | null = container.children[visibleToasts.length] ?? null;
+	while (extra && extra !== end) {
+		const next: Element | null = extra.nextElementSibling;
+		extra.remove();
+		extra = next;
 	}
 }
 
@@ -309,6 +371,16 @@ export interface ToasterProps extends BaseProps {
 	visibleToasts?: number;
 }
 
+/**
+ * The stack `toast()` renders into; render one, with the page rather than with
+ * the first toast.
+ *
+ * Toasts are announced to screen readers: the title and description, through
+ * visually hidden live regions inside the stack, `assertive` for the `error`
+ * variant and `polite` for every other. Passing `role` or `aria-live` replaces
+ * that: the stack itself is then your live region (its buttons included), and
+ * `"aria-live": "off"` leaves announcing to a region of your own.
+ */
 export function Toaster(
 	first?: ToasterProps | NodeChildren,
 	second?: NodeChildren,
@@ -322,6 +394,7 @@ export function Toaster(
 		closeLabel,
 		expand = false,
 		visibleToasts,
+		nodes: _nodes,
 		...rest
 	} = props;
 
@@ -342,6 +415,11 @@ export function Toaster(
 		"bottom-center": "bottom-0 left-1/2 -translate-x-1/2",
 	};
 
+	const ownRegion = rest.role !== undefined || rest["aria-live"] !== undefined;
+	const regions: LiveRegions | null = ownRegion
+		? null
+		: { polite: liveRegion("polite"), assertive: liveRegion("assertive") };
+
 	const container = div({
 		"data-slot": "toaster",
 		class: cnReactive(
@@ -356,8 +434,10 @@ export function Toaster(
 			"--border-radius": "var(--radius)",
 		} as Record<string, string>,
 		...rest,
+		nodes: regions ? [regions.polite, regions.assertive] : undefined,
 	}) as HTMLElement;
 
+	if (regions) liveRegions.set(container, regions);
 	toasterContainer = container;
 
 	// React to toast changes — owned by the toaster container so a disposed
@@ -369,7 +449,9 @@ export function Toaster(
 	nodeOwner(container).add(() => {
 		// Drop the module-level reference to this instance on unmount so a stale
 		// container can never be re-rendered into.
-		if (toasterContainer === container) toasterContainer = null;
+		if (toasterContainer !== container) return;
+		clearAnnouncements(container);
+		toasterContainer = null;
 	});
 
 	return container as HTMLElement;
@@ -457,6 +539,7 @@ toast.dismiss = (id?: number) => {
 	} else {
 		for (const timer of dismissTimers.values()) clearTimeout(timer);
 		dismissTimers.clear();
+		clearAnnouncements();
 		setToasts([]);
 		renderToasts();
 	}

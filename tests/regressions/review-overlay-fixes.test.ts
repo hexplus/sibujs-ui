@@ -422,6 +422,9 @@ describe("V7: one auto-dismiss timer per toast, no rebuilds", () => {
 		const a = toast("a");
 		toast("b");
 		toast("c");
+		// The one timer that empties the live regions, shared by every toast.
+		expect(vi.getTimerCount()).toBe(4);
+		vi.advanceTimersByTime(1000);
 		expect(vi.getTimerCount()).toBe(3);
 		toast.dismiss(a);
 		expect(vi.getTimerCount()).toBe(2);

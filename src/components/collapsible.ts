@@ -1,5 +1,6 @@
 import { button as buttonTag, div, type NodeChildren, show } from "sibujs";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import { deferOwned, nodeOwner, ownedEffect } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
 import {
@@ -12,7 +13,8 @@ export interface CollapsibleProps extends BaseProps {
 	open?: boolean | (() => boolean);
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the collapsible follows reactively. */
+	disabled?: Flag;
 }
 
 export function Collapsible(
@@ -36,7 +38,7 @@ export function Collapsible(
 	const el = div({
 		"data-slot": "collapsible",
 		"data-state": () => (isOpen() ? "open" : "closed"),
-		"data-disabled": disabled ? "true" : undefined,
+		"data-disabled": flagAttr(disabled, "true"),
 		class: className,
 		nodes,
 		...rest,
@@ -48,7 +50,7 @@ export function Collapsible(
 	(el as ElementWithContext).__collapsible = {
 		isOpen,
 		toggle: () => {
-			if (disabled) return;
+			if (isOn(disabled)) return;
 			const next = !isOpen();
 			if (!isControlled) setIsOpen(next);
 			onOpenChange?.(next);

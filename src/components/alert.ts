@@ -47,15 +47,14 @@ export interface AlertProps
 	extends BaseProps,
 		ReactiveVariantProps<typeof alertVariants> {
 	/**
-	 * ARIA role of the root. Defaults to `"alert"`, an assertive live region:
-	 * screen readers interrupt to announce it, which suits an error the user
-	 * must act on now.
+	 * ARIA role of the root. None by default: a note rendered with the page is
+	 * read in its place, and not announced.
 	 *
-	 * For a message that updates while the user works (a sync or polling
-	 * status, a saved notice), pass `role: "status"`: a polite live region,
-	 * announced when the reader is idle. Any role you pass replaces the
-	 * default, as does every other attribute; `aria-live` and `aria-atomic`
-	 * can be passed the same way.
+	 * Pass `role: "alert"` for an error the user must act on now, shown while
+	 * they work: an assertive live region, which screen readers interrupt to
+	 * announce. Pass `role: "status"` for a message that updates meanwhile (a
+	 * sync or polling status, a saved notice): a polite one, announced when the
+	 * reader is idle. `aria-live` and `aria-atomic` can be passed the same way.
 	 *
 	 * A `status` region announces changes to content already in the page:
 	 * render the Alert first (it may start empty) and update its text. A
@@ -65,8 +64,8 @@ export interface AlertProps
 }
 
 /**
- * A callout for a message: `role="alert"` by default (see
- * {@link AlertProps.role} for a polite `role: "status"` region).
+ * A callout for a message. It is not announced unless you opt into a live
+ * region with `role: "alert"` or `role: "status"` (see {@link AlertProps.role}).
  *
  * @example
  * Alert({ variant: "success", role: "status" }, [
@@ -83,7 +82,6 @@ export function Alert(
 
 	return div({
 		"data-slot": "alert",
-		role: "alert",
 		class: variantClass(alertVariants, { variant }, className),
 		nodes,
 		...rest,

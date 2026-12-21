@@ -7,6 +7,7 @@ import {
 } from "sibujs";
 import { ChevronDownIcon } from "../icons";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, followFlag, isOn } from "../lib/flag";
 import {
 	deferOwned,
 	inServerRender,
@@ -133,7 +134,8 @@ export function Accordion(
 
 export interface AccordionItemProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item (and its trigger) follows reactively. */
+	disabled?: Flag;
 }
 
 export function AccordionItem(
@@ -153,7 +155,7 @@ export function AccordionItem(
 	}) as HTMLElement;
 
 	(el as ElementWithContext).__accordionItemId = itemId;
-	(el as ElementWithContext).__accordionItemDisabled = disabled;
+	(el as ElementWithContext).__accordionItemDisabled = () => isOn(disabled);
 
 	// Bind data-state
 	deferOwned(el, () => {
@@ -173,7 +175,7 @@ export function AccordionItem(
 		}
 	});
 
-	if (disabled) el.setAttribute("data-disabled", "");
+	followFlag(el, disabled, (on) => el.toggleAttribute("data-disabled", on));
 
 	return el;
 }
@@ -219,7 +221,7 @@ export function AccordionTrigger(
 					if (accordionEl && itemEl) {
 						// Don't toggle if disabled matching Radix behavior
 						const isDisabled =
-							(itemEl as ElementWithContext).__accordionItemDisabled ||
+							!!(itemEl as ElementWithContext).__accordionItemDisabled?.() ||
 							(ev.currentTarget as HTMLButtonElement).disabled;
 						if (isDisabled) return;
 						const itemValue = itemEl.getAttribute("data-value") ?? "";
@@ -247,11 +249,14 @@ export function AccordionTrigger(
 
 		if (itemEl) {
 			const itemDisabled = (itemEl as ElementWithContext)
-				.__accordionItemDisabled;
-			if (itemDisabled || triggerDisabled) {
-				btn.disabled = true;
-				btn.setAttribute("data-disabled", "");
-			}
+				.__accordionItemDisabled as (() => boolean) | undefined;
+			// The item's and the trigger's own `disabled`, either a getter.
+			const anyDisabled = () =>
+				!!itemDisabled?.() || isOn(triggerDisabled as Flag | undefined);
+			followFlag(btn, anyDisabled, (on) => {
+				btn.toggleAttribute("disabled", on);
+				btn.toggleAttribute("data-disabled", on);
+			});
 
 			const itemId = (itemEl as ElementWithContext).__accordionItemId ?? "";
 			const contentId = `${itemId}-content`;

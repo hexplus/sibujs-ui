@@ -4,7 +4,8 @@ import { type BaseProps, normalizeArgs } from "./types";
 
 export interface TextareaProps extends BaseProps {
 	placeholder?: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the textarea follows reactively. */
+	disabled?: boolean | (() => boolean);
 	value?: string | (() => string);
 	name?: string;
 	id?: string;

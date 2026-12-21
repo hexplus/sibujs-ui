@@ -98,6 +98,10 @@ export function TableRow(
 	}) as HTMLElement;
 }
 
+/**
+ * A header cell. Its text stays on one line (`whitespace-nowrap`), as in
+ * {@link TableCell}; pass `class: "whitespace-normal"` to let it wrap.
+ */
 export function TableHead(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -115,6 +119,18 @@ export function TableHead(
 	}) as HTMLElement;
 }
 
+/**
+ * A data cell. Its content stays on one line (`whitespace-nowrap`) and a wide
+ * table scrolls. The cell decides this, not its content: a `break-all` or
+ * `break-words` child still does not wrap. For long text, pass
+ * `whitespace-normal` to the cell, whose `class` is merged over the default,
+ * with a minimum width so the column is not squeezed:
+ *
+ * @example
+ * TableCell({ class: "min-w-64 whitespace-normal" }, [
+ *   span({ class: "break-all" }, url),
+ * ]);
+ */
 export function TableCell(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,

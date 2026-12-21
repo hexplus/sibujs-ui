@@ -63,7 +63,7 @@ describe("Alert variant getter", () => {
 		setTone("destructive");
 		await settle();
 		expect(el.className).toBe(cn(alertVariants({ variant: "destructive" })));
-		expect(el.getAttribute("role")).toBe("alert");
+		expect(el.hasAttribute("role")).toBe(false);
 	});
 
 	it("merges with a getter class, tailwind-merge applied to both", async () => {

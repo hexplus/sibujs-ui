@@ -1,5 +1,6 @@
 import { div, type NodeChildren } from "sibujs";
 import { GripVerticalIcon } from "../icons";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import { deferOwned } from "../lib/lifecycle";
 import { cnReactive } from "../lib/utils";
 import {
@@ -324,7 +325,8 @@ export function ResizablePanel(
 
 export interface ResizableHandleProps extends BaseProps {
 	withHandle?: boolean;
-	disabled?: boolean;
+	/** A boolean, or a getter the handle follows reactively. */
+	disabled?: Flag;
 	onDragging?: (isDragging: boolean) => void;
 }
 
@@ -358,7 +360,7 @@ export function ResizableHandle(
 		{
 			"data-slot": "resizable-handle",
 			role: "separator",
-			tabindex: disabled ? undefined : "0",
+			tabindex: flagAttr(disabled, undefined, "0"),
 			class: cnReactive(
 				"relative flex w-px cursor-col-resize items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:cursor-row-resize aria-[orientation=horizontal]:after:left-0 aria-[orientation=horizontal]:after:h-1 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90",
 				className,
@@ -381,8 +383,6 @@ export function ResizableHandle(
 		}
 	});
 
-	if (disabled) return el;
-
 	// ── Pointer drag ──────────────────────────────────────────────────────
 
 	let isDragging = false;
@@ -394,6 +394,7 @@ export function ResizableHandle(
 	let nextStart = 0;
 
 	const onPointerDown = (ev: PointerEvent) => {
+		if (isOn(disabled)) return;
 		const groupEl = el.closest("[data-slot=resizable-panel-group]");
 		if (!groupEl) return;
 
@@ -495,6 +496,7 @@ export function ResizableHandle(
 	const STEP = 5;
 
 	el.addEventListener("keydown", ((ev: KeyboardEvent) => {
+		if (isOn(disabled)) return;
 		const groupEl = el.closest("[data-slot=resizable-panel-group]");
 		if (!groupEl) return;
 
@@ -538,6 +540,7 @@ export function ResizableHandle(
 	// ── Double-click to reset ─────────────────────────────────────────────
 
 	el.addEventListener("dblclick", () => {
+		if (isOn(disabled)) return;
 		const groupEl = el.closest("[data-slot=resizable-panel-group]");
 		if (!groupEl) return;
 		const [p, n] = findAdjacentPanels(el, groupEl);

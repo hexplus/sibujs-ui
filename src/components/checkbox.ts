@@ -10,7 +10,8 @@ export interface CheckboxProps extends BaseProps {
 	checked?: boolean | (() => boolean);
 	defaultChecked?: boolean;
 	onCheckedChange?: (checked: boolean) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the checkbox follows reactively. */
+	disabled?: boolean | (() => boolean);
 	/** Form field name. Required for the checkbox to appear in FormData. */
 	name?: string;
 	/** Submitted value while checked. Defaults to `"on"`, like a native checkbox. */
@@ -61,7 +62,8 @@ export function Checkbox(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					// The live control: `disabled` may be a getter.
+					if ((ev.currentTarget as HTMLButtonElement).disabled) return;
 					const next = !isChecked();
 					if (!isControlled) setIsChecked(next);
 					onCheckedChange?.(next);
