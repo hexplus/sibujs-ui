@@ -106,7 +106,8 @@ export function TabsList(
 
 export interface TabsTriggerProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the tab follows reactively. */
+	disabled?: boolean | (() => boolean);
 }
 
 export function TabsTrigger(

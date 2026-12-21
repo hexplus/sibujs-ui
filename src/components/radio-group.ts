@@ -1,6 +1,7 @@
 import { button as buttonTag, div, type NodeChildren, span } from "sibujs";
 import { CircleIcon } from "../icons";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import {
 	attachGroupValidityBridge,
 	attachRadioBridge,
@@ -24,8 +25,8 @@ export interface RadioGroupProps extends BaseProps {
 	onValueChange?: (value: string) => void;
 	/** Form field name. Required for the group to appear in FormData. */
 	name?: string;
-	/** Disables every item in the group. */
-	disabled?: boolean;
+	/** Disables every item in the group. A boolean, or a getter it follows. */
+	disabled?: Flag;
 	/** Enforced through real native radios, so `checkValidity()` works. */
 	required?: boolean;
 }
@@ -77,7 +78,8 @@ interface RadioGroupContext {
 	value: () => string;
 	select: (v: string) => void;
 	name?: string;
-	disabled?: boolean;
+	/** The group's `disabled`, read when it is needed. */
+	disabled: () => boolean;
 	required?: boolean;
 	defaultValue: string;
 }
@@ -104,7 +106,7 @@ export function RadioGroup(
 		bindControlled<string>(controlledValue, defaultValue);
 
 	const select = (v: string) => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		if (!isControlled) setValue(v);
 		onValueChange?.(v);
 	};
@@ -180,7 +182,7 @@ export function RadioGroup(
 		"data-slot": "radio-group",
 		role: "radiogroup",
 		"aria-required": required ? "true" : undefined,
-		"data-disabled": disabled ? "true" : undefined,
+		"data-disabled": flagAttr(disabled, "true"),
 		class: cnReactive("grid gap-3", className),
 		nodes,
 		on: {
@@ -208,7 +210,7 @@ export function RadioGroup(
 
 				const navigable =
 					!!target &&
-					!disabled &&
+					!isOn(disabled) &&
 					!target.hasAttribute("disabled") &&
 					target.closest(GROUP_SELECTOR) === el;
 
@@ -250,7 +252,7 @@ export function RadioGroup(
 		value,
 		select,
 		name,
-		disabled,
+		disabled: () => isOn(disabled),
 		required,
 		defaultValue,
 	};
@@ -304,7 +306,7 @@ export function RadioGroup(
 		? { refresh: () => {} }
 		: attachGroupValidityBridge(el, {
 				required,
-				disabled,
+				disabled: ctx.disabled,
 				selection: validSelection,
 			});
 
@@ -355,6 +357,20 @@ export function RadioGroup(
 
 	deferOwned(el, (owner) => {
 		reconcile();
+
+		// A getter `disabled` reaches the items' native radios, which are not
+		// reactive on their own (see `refresh`).
+		if (typeof disabled === "function") {
+			let first = true;
+			scopedEffect(el, () => {
+				disabled();
+				if (first) {
+					first = false;
+					return;
+				}
+				for (const [, binding] of registry) binding.refresh();
+			});
+		}
 
 		// Selection changes are reactive; membership changes are not, so they
 		// arrive through the observer below.
@@ -439,7 +455,8 @@ export function RadioGroup(
 
 export interface RadioGroupItemProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function RadioGroupItem(
@@ -468,7 +485,7 @@ export function RadioGroupItem(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					if (isOn(disabled)) return;
 					const groupEl = (ev.currentTarget as HTMLElement).closest(
 						"[data-slot=radio-group]",
 					);
@@ -511,7 +528,7 @@ export function RadioGroupItem(
 
 		/** This item's effective disabled state, re-read on demand. */
 		const effectivelyDisabled = () =>
-			!!disabled || el.hasAttribute("disabled") || !!ctx.disabled;
+			isOn(disabled) || el.hasAttribute("disabled") || ctx.disabled();
 
 		const stopEffect = scopedEffect(
 			el,

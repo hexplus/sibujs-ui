@@ -1,6 +1,7 @@
 import { div, type NodeChildren, signal, span } from "sibujs";
 import { MinusIcon } from "../icons";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, flagAttr, followFlag } from "../lib/flag";
 import {
 	deferOwned,
 	inServerRender,
@@ -25,7 +26,8 @@ export interface InputOTPProps extends BaseProps {
 	defaultValue?: string;
 	onValueChange?: (value: string) => void;
 	onComplete?: (value: string) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the input follows reactively. */
+	disabled?: Flag;
 	pattern?: string;
 }
 
@@ -59,13 +61,11 @@ export function InputOTP(
 	hiddenInput.setAttribute("inputmode", "numeric");
 	hiddenInput.setAttribute("autocomplete", "one-time-code");
 	if (pattern) hiddenInput.setAttribute("pattern", pattern);
-	if (disabled) hiddenInput.disabled = true;
 	// The attribute, which `maxLength` reflects: a server DOM need not
 	// implement every reflecting property, and server markup carries attributes.
 	hiddenInput.setAttribute("maxlength", String(maxLength));
 	hiddenInput.style.cssText =
 		"position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1;";
-	if (disabled) hiddenInput.style.cursor = "not-allowed";
 
 	hiddenInput.addEventListener("input", () => {
 		const val = hiddenInput.value.slice(0, maxLength);
@@ -100,7 +100,7 @@ export function InputOTP(
 	const container = div(
 		{
 			"data-slot": "input-otp",
-			"data-disabled": disabled ? "" : undefined,
+			"data-disabled": flagAttr(disabled, ""),
 			class: cnReactive(
 				"group/input-otp relative flex items-center gap-2 has-disabled:opacity-50",
 				className,
@@ -122,6 +122,11 @@ export function InputOTP(
 
 	// The controlled-prop subscription dies with this element.
 	nodeOwner(container).add(stopControlled);
+
+	followFlag(container, disabled, (on) => {
+		hiddenInput.toggleAttribute("disabled", on);
+		hiddenInput.style.cursor = on ? "not-allowed" : "pointer";
+	});
 
 	// The hidden input is what the user types into; keep it on the value. A
 	// server render writes the attribute, which is what its markup carries.

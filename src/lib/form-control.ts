@@ -1,3 +1,4 @@
+import { type Flag, followFlag } from "./flag";
 import {
 	deferOwned,
 	inServerRender,
@@ -59,7 +60,8 @@ export interface CheckboxBridgeOptions {
 	/** Submitted value while checked. Defaults to `"on"`, as native checkboxes do. */
 	value?: string;
 	required?: boolean;
-	disabled?: boolean;
+	/** A boolean, or a getter the input follows. */
+	disabled?: Flag;
 	/** Value the control returns to on form reset. */
 	defaultChecked: boolean;
 	/** Current checked state of the custom control. */
@@ -88,7 +90,8 @@ export function attachCheckboxBridge(
 	// markup carries it.
 	if (opts.value !== undefined) input.setAttribute("value", opts.value);
 	if (opts.required) input.setAttribute("required", "");
-	if (opts.disabled) input.disabled = true;
+	if (opts.disabled)
+		followFlag(root, opts.disabled, (on) => (input.disabled = on));
 	// The `checked` content attribute (what `defaultChecked` reflects) is what
 	// form reset restores — it must carry the component's own default, not its
 	// current state. Set as the attribute: a server DOM may not implement the
@@ -108,8 +111,8 @@ export interface GroupValidityHandle {
 export interface GroupValidityOptions {
 	/** Whether the group is required. */
 	required?: boolean;
-	/** Whether the whole group is disabled. */
-	disabled?: boolean;
+	/** Whether the whole group is disabled; a getter is read on each refresh. */
+	disabled?: boolean | (() => boolean);
 	/**
 	 * The group's current *valid* selection, or `""` when there is none.
 	 * A selection pointing at a disabled or absent item must report `""`.
@@ -168,7 +171,8 @@ export function attachGroupValidityBridge(
 	const server = inServerRender();
 	const refresh = () => {
 		if (nodeOwner(root).disposed()) return;
-		input.disabled = !!opts.disabled;
+		input.disabled =
+			typeof opts.disabled === "function" ? opts.disabled() : !!opts.disabled;
 		input.value = opts.selection();
 		// Server markup carries attributes, not the live value. Written only
 		// on a change: the input sits in the group's observed subtree.
@@ -193,7 +197,8 @@ export interface ValueBridgeOptions {
 	/** Form field name. Without one the value is validated but not submitted. */
 	name?: string;
 	required?: boolean;
-	disabled?: boolean;
+	/** A boolean, or a getter the input follows. */
+	disabled?: Flag;
 	/** Value the control returns to on form reset. */
 	defaultValue: string;
 	/** Current value of the custom control. */
@@ -248,7 +253,8 @@ export function attachValueBridge(
 	input.setAttribute("style", VISUALLY_HIDDEN);
 	if (opts.name) input.name = opts.name;
 	if (opts.required) input.setAttribute("required", "");
-	if (opts.disabled) input.disabled = true;
+	if (opts.disabled)
+		followFlag(root, opts.disabled, (on) => (input.disabled = on));
 	// The content attribute is what form reset restores.
 	input.defaultValue = opts.defaultValue;
 

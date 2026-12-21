@@ -5,10 +5,9 @@
 // Downstream reports:
 //
 //   - Alert always used role="alert", an assertive live region, which is wrong
-//     for a status line that polls. A `role` prop already replaced it (rest
-//     props are spread after the default); this pins that down, including on
-//     the server and through adopt hydration, and it is now typed and
-//     documented on AlertProps.
+//     for a status line that polls and for a static note. It now has no role
+//     unless one is passed; this pins that down, including on the server and
+//     through adopt hydration.
 //   - Badge and Alert had no success or warning variants. They paint the new
 //     `--success` / `--warning` tokens (default.css, light and dark; see
 //     tests/theme-contrast.test.ts for their contrast).
@@ -46,12 +45,14 @@ afterEach(() => {
 const classesOf = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
 
 describe("Alert role", () => {
-	it("defaults to role=alert", () => {
-		const el = Alert([AlertTitle("Error")]);
-		expect(el.getAttribute("role")).toBe("alert");
+	it("has no role by default, so a static note is not announced", () => {
+		const el = Alert([AlertTitle("Note")]);
+		expect(el.hasAttribute("role")).toBe(false);
+		expect(Alert({ variant: "destructive" }, "x").hasAttribute("role")).toBe(false);
 	});
 
-	it("a role prop replaces it, for a polite status region", () => {
+	it("opts into an assertive alert or a polite status region", () => {
+		expect(Alert({ role: "alert" }, "Failed").getAttribute("role")).toBe("alert");
 		const el = Alert({ role: "status" }, [AlertDescription("Synced 1 min ago")]);
 		expect(el.getAttribute("role")).toBe("status");
 		expect(el.getAttribute("data-slot")).toBe("alert");
@@ -104,8 +105,8 @@ describe("success and warning variants", () => {
 		expect(classesOf(warning)).toEqual(
 			expect.arrayContaining(["bg-card", "text-warning", "*:data-[slot=alert-description]:text-warning/90"]),
 		);
-		// The role is unchanged by the variant.
-		expect(success.getAttribute("role")).toBe("alert");
+		// The variant sets no role.
+		expect(success.hasAttribute("role")).toBe(false);
 	});
 
 	it("the existing variants are unchanged", () => {

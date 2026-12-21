@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { div, fieldset, legend, type NodeChildren, p, span } from "sibujs";
+import { flagAttr } from "../lib/flag";
 import { cnReactive } from "../lib/utils";
 import { Label } from "./label";
 import { Separator } from "./separator";
@@ -94,15 +95,15 @@ export interface FieldProps
 	/**
 	 * Sets `data-invalid="true"`, which styles the field (destructive text).
 	 * As in shadcn's Field it does not reach the control: give the control
-	 * `aria-invalid` yourself.
+	 * `aria-invalid` yourself. A boolean, or a getter the field follows.
 	 */
-	invalid?: boolean;
+	invalid?: boolean | (() => boolean);
 	/**
 	 * Sets `data-disabled="true"`, which dims the field's labels. As in
 	 * shadcn's Field it does not reach the control: give the control
-	 * `disabled` yourself.
+	 * `disabled` yourself. A boolean, or a getter the field follows.
 	 */
-	disabled?: boolean;
+	disabled?: boolean | (() => boolean);
 }
 
 export function Field(
@@ -122,8 +123,8 @@ export function Field(
 		role: "group",
 		"data-slot": "field",
 		"data-orientation": orientation,
-		"data-invalid": invalid ? "true" : undefined,
-		"data-disabled": disabled ? "true" : undefined,
+		"data-invalid": flagAttr(invalid, "true"),
+		"data-disabled": flagAttr(disabled, "true"),
 		class: cnReactive(fieldVariants({ orientation }), className),
 		nodes,
 		...rest,

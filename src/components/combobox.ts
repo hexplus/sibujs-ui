@@ -6,9 +6,11 @@ import {
 	type NodeChildren,
 	signal,
 	span,
+	untracked,
 } from "sibujs";
 import { CheckIcon, ChevronDownIcon, XIcon } from "../icons";
 import { bindControlled } from "../lib/controlled";
+import { type Flag, flagAttr, followFlag, isOn } from "../lib/flag";
 import { createItemLabelRegistry } from "../lib/item-labels";
 import {
 	deferOwned,
@@ -52,9 +54,9 @@ export interface ComboboxProps extends BaseProps {
 	 * the clear button and the chip remove buttons do nothing, even in a list
 	 * that is already open. The root gets `data-disabled`, the input and the
 	 * items `aria-disabled="true"`, and the clear and chip remove buttons are
-	 * disabled.
+	 * disabled. A boolean, or a getter the Combobox follows reactively.
 	 */
-	disabled?: boolean;
+	disabled?: Flag;
 }
 
 /** The controls of a Combobox a root `disabled` disables. */
@@ -62,21 +64,42 @@ const COMBOBOX_CONTROLS =
 	"[data-slot=combobox-input], [data-slot=combobox-chip-input], [data-slot=combobox-trigger], [data-slot=combobox-trigger-icon], [data-slot=combobox-clear], [data-slot=combobox-chip-remove]";
 
 /**
- * Disable the inputs and buttons already inside `root` (not those of a nested
- * Combobox). ComboboxInput's chevron button is found through its icon.
+ * Disable, or enable again, the inputs and buttons inside `root` (not those of
+ * a nested Combobox), and mark its items `aria-disabled`. ComboboxInput's
+ * chevron button is found through its icon. Enabling touches only what an
+ * earlier call disabled (`touched`), so a control disabled by its own prop
+ * stays disabled.
  */
-function disableOwnControls(root: HTMLElement): void {
+function setOwnControlsDisabled(
+	root: HTMLElement,
+	on: boolean,
+	touched: WeakSet<Element>,
+): void {
+	const own = (node: Element | null): node is Element =>
+		!!node && node.parentElement?.closest("[data-slot=combobox]") === root;
 	for (const node of Array.from(root.querySelectorAll(COMBOBOX_CONTROLS))) {
 		const control = node.matches("[data-slot=combobox-trigger-icon]")
 			? node.closest("button")
 			: node;
-		if (
-			!control ||
-			control.parentElement?.closest("[data-slot=combobox]") !== root
-		)
-			continue;
-		control.setAttribute("disabled", "");
-		if (control.matches("input")) control.setAttribute("aria-disabled", "true");
+		if (!own(control)) continue;
+		if (on) {
+			if (control.hasAttribute("disabled")) continue;
+			control.setAttribute("disabled", "");
+			if (control.matches("input"))
+				control.setAttribute("aria-disabled", "true");
+			touched.add(control);
+		} else if (touched.has(control)) {
+			control.removeAttribute("disabled");
+			control.removeAttribute("aria-disabled");
+			touched.delete(control);
+		}
+	}
+	for (const item of Array.from(
+		root.querySelectorAll("[data-slot=combobox-item]"),
+	)) {
+		if (!own(item)) continue;
+		if (on) item.setAttribute("aria-disabled", "true");
+		else item.removeAttribute("aria-disabled");
 	}
 }
 
@@ -118,7 +141,7 @@ export function Combobox(
 	const el = div({
 		"data-slot": "combobox",
 		"data-state": () => (isOpen() ? "open" : "closed"),
-		"data-disabled": disabled ? "" : undefined,
+		"data-disabled": flagAttr(disabled, ""),
 		class: cnReactive("relative", className),
 		nodes,
 		...rest,
@@ -126,8 +149,14 @@ export function Combobox(
 
 	// Disabled while the tree is still being built, not only in the deferred
 	// setup of each part: a synchronous server render serializes before that
-	// microtask runs.
-	if (disabled) disableOwnControls(el);
+	// microtask runs. A getter is followed; a part mounted later calls
+	// `syncDisabled()` when it sets up.
+	const touched = new WeakSet<Element>();
+	if (disabled)
+		followFlag(el, disabled, (on) => setOwnControlsDisabled(el, on, touched));
+	const syncDisabled = () => {
+		if (isOn(disabled)) setOwnControlsDisabled(el, true, touched);
+	};
 
 	// The controlled-prop subscriptions die with this element.
 	nodeOwner(el).add(stopControlled);
@@ -153,7 +182,7 @@ export function Combobox(
 	const itemLabels = createItemLabelRegistry(el, selectedList);
 
 	const openCb = () => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		if (!isControlled) setIsOpen(true);
 		onOpenChange?.(true);
 	};
@@ -165,12 +194,12 @@ export function Combobox(
 	};
 
 	const toggleCb = () => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		isOpen() ? closeCb() : openCb();
 	};
 
 	const selectCb = (value: string) => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		if (multiple) {
 			const cur = selectedList();
 			const next = cur.includes(value)
@@ -204,12 +233,12 @@ export function Combobox(
 	};
 
 	const clearCb = () => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		commitValue(multiple ? [] : "");
 	};
 
 	const removeChip = (value: string) => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		commitValue(selectedList().filter((v: string) => v !== value));
 	};
 
@@ -282,7 +311,11 @@ export function Combobox(
 		selectedList,
 		highlightedIndex,
 		multiple,
-		disabled: !!disabled,
+		get disabled() {
+			return isOn(disabled);
+		},
+		/** Disable the parts mounted since the last change, if disabled. */
+		syncDisabled,
 		open: openCb,
 		close: closeCb,
 		toggle: toggleCb,
@@ -500,8 +533,7 @@ export function ComboboxClear(
 	// A disabled Combobox disables its clear button too.
 	deferOwned(el, () => {
 		const comboEl = el.closest("[data-slot=combobox]");
-		if ((comboEl as ElementWithContext | null)?.__combobox?.disabled)
-			(el as HTMLButtonElement).disabled = true;
+		(comboEl as ElementWithContext | null)?.__combobox?.syncDisabled();
 	});
 
 	return el;
@@ -515,7 +547,8 @@ export interface ComboboxInputProps extends BaseProps {
 	 * translated label) stays reactive.
 	 */
 	placeholder?: string | (() => string);
-	disabled?: boolean;
+	/** A boolean, or a getter the input and its buttons follow reactively. */
+	disabled?: Flag;
 	showTrigger?: boolean;
 	/**
 	 * Accessible name (`aria-label`) of the chevron button `showTrigger`
@@ -635,12 +668,7 @@ export function ComboboxInput(
 
 		// A disabled Combobox disables its input and the input's buttons. The
 		// attribute (not just the property) so a server render carries it too.
-		if (ctx.disabled) {
-			inputEl.setAttribute("disabled", "");
-			inputEl.setAttribute("aria-disabled", "true");
-			if (triggerBtn) (triggerBtn as HTMLButtonElement).disabled = true;
-			if (clearBtn) (clearBtn as HTMLButtonElement).disabled = true;
-		}
+		ctx.syncDisabled();
 
 		// The clear button is present only while there is a value.
 		if (clearBtn) {
@@ -650,6 +678,7 @@ export function ComboboxInput(
 					const hasValue = ctx.selectedList().length > 0;
 					if (hasValue && clearBtn.parentNode !== addon) {
 						addon.appendChild(clearBtn);
+						untracked(() => ctx.syncDisabled());
 					} else if (!hasValue && clearBtn.parentNode === addon) {
 						clearBtn.remove();
 					}
@@ -866,7 +895,8 @@ export interface ComboboxItemProps extends BaseProps {
 	 * so extra content after it (a secondary line, a badge) is not copied.
 	 */
 	label?: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 	onSelect?: (value: string) => void;
 }
 
@@ -896,7 +926,7 @@ export function ComboboxItem(
 		{
 			"data-slot": "combobox-item",
 			"data-value": value,
-			"data-disabled": disabled ? "" : undefined,
+			"data-disabled": flagAttr(disabled, ""),
 			"data-hidden": "false",
 			role: "option",
 			class: cnReactive(
@@ -910,7 +940,7 @@ export function ComboboxItem(
 
 	// Event listeners (attached directly for reliable binding)
 	el.addEventListener("click", (ev: Event) => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		const comboEl = el.closest("[data-slot=combobox]");
 		const ctx = (comboEl as ElementWithContext | null)?.__combobox;
 		// A disabled Combobox selects nothing, even from a list already open.
@@ -939,7 +969,7 @@ export function ComboboxItem(
 			const ctx = (comboEl as ElementWithContext).__combobox;
 			if (ctx) {
 				owner.add(ctx.registerItem(value, el, indicator, label));
-				if (ctx.disabled) el.setAttribute("aria-disabled", "true");
+				ctx.syncDisabled();
 				ownedEffect(
 					el,
 					() => {
@@ -1112,8 +1142,7 @@ export function ComboboxChip(
 		// A disabled Combobox disables the remove buttons of its chips.
 		deferOwned(removeBtn, () => {
 			const comboEl = removeBtn.closest("[data-slot=combobox]");
-			if ((comboEl as ElementWithContext | null)?.__combobox?.disabled)
-				(removeBtn as HTMLButtonElement).disabled = true;
+			(comboEl as ElementWithContext | null)?.__combobox?.syncDisabled();
 		});
 	}
 
@@ -1177,10 +1206,7 @@ export function ComboboxChipsInput(
 				);
 			return;
 		}
-		if (ctx.disabled) {
-			inputEl.setAttribute("disabled", "");
-			inputEl.setAttribute("aria-disabled", "true");
-		}
+		ctx.syncDisabled();
 		inputEl.addEventListener("input", () => {
 			if (ctx.disabled) return;
 			ctx.setQuery((inputEl as HTMLInputElement).value);

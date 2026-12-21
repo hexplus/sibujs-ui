@@ -2,6 +2,7 @@ import { div, type NodeChildren, signal, span } from "sibujs";
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "../icons";
 import { bindGetterControlled } from "../lib/controlled";
 import { createDismissableLayer } from "../lib/dismissable-layer";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import {
 	deferOwned,
 	inServerRender,
@@ -170,7 +171,8 @@ export function ContextMenuGroup(
 export interface ContextMenuItemProps extends BaseProps {
 	inset?: boolean;
 	variant?: "default" | "destructive";
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 	onSelect?: () => void;
 }
 
@@ -193,9 +195,9 @@ export function ContextMenuItem(
 		"data-slot": "context-menu-item",
 		"data-inset": inset,
 		"data-variant": variant,
-		"data-disabled": disabled ? "" : undefined,
+		"data-disabled": flagAttr(disabled, ""),
 		role: "menuitem",
-		tabindex: disabled ? undefined : "0",
+		tabindex: flagAttr(disabled, undefined, "0"),
 		class: cnReactive(
 			"relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!",
 			className,
@@ -204,7 +206,7 @@ export function ContextMenuItem(
 		on: {
 			...on,
 			click: (ev: Event) => {
-				if (disabled) return;
+				if (isOn(disabled)) return;
 				onSelect?.();
 				const menuEl = (ev.currentTarget as HTMLElement).closest(
 					"[data-slot=context-menu]",
@@ -227,7 +229,8 @@ export interface ContextMenuCheckboxItemProps extends BaseProps {
 	/** Initial state when uncontrolled — the explicit form of a plain `checked`. */
 	defaultChecked?: boolean;
 	onCheckedChange?: (checked: boolean) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function ContextMenuCheckboxItem(
@@ -253,8 +256,8 @@ export function ContextMenuCheckboxItem(
 			"data-slot": "context-menu-checkbox-item",
 			role: "menuitemcheckbox",
 			"aria-checked": () => String(isChecked()),
-			"data-disabled": disabled ? "" : undefined,
-			tabindex: disabled ? undefined : "0",
+			"data-disabled": flagAttr(disabled, ""),
+			tabindex: flagAttr(disabled, undefined, "0"),
 			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
@@ -262,7 +265,7 @@ export function ContextMenuCheckboxItem(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					if (isOn(disabled)) return;
 					const next = !isChecked();
 					if (!isControlled) setIsChecked(next);
 					onCheckedChange?.(next);
@@ -342,7 +345,8 @@ export function ContextMenuRadioGroup(
 
 export interface ContextMenuRadioItemProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function ContextMenuRadioItem(
@@ -362,8 +366,8 @@ export function ContextMenuRadioItem(
 		{
 			"data-slot": "context-menu-radio-item",
 			role: "menuitemradio",
-			"data-disabled": disabled ? "" : undefined,
-			tabindex: disabled ? undefined : "0",
+			"data-disabled": flagAttr(disabled, ""),
+			tabindex: flagAttr(disabled, undefined, "0"),
 			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
@@ -371,7 +375,7 @@ export function ContextMenuRadioItem(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					if (isOn(disabled)) return;
 					const groupEl = (ev.currentTarget as HTMLElement).closest(
 						"[data-slot=context-menu-radio-group]",
 					);

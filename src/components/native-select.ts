@@ -6,7 +6,8 @@ import { cnReactive } from "../lib/utils";
 import { type BaseProps, normalizeArgs } from "./types";
 
 export interface NativeSelectProps extends BaseProps {
-	disabled?: boolean;
+	/** A boolean, or a getter the select follows reactively. */
+	disabled?: boolean | (() => boolean);
 	required?: boolean;
 	name?: string;
 	/**
@@ -170,7 +171,8 @@ export function NativeSelect(
 
 export interface NativeSelectOptionProps extends BaseProps {
 	value?: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the option follows reactively. */
+	disabled?: boolean | (() => boolean);
 }
 
 export function NativeSelectOption(
@@ -190,7 +192,8 @@ export function NativeSelectOption(
 
 export interface NativeSelectOptGroupProps extends BaseProps {
 	label?: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the group follows reactively. */
+	disabled?: boolean | (() => boolean);
 }
 
 export function NativeSelectOptGroup(

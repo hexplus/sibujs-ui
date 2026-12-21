@@ -38,8 +38,8 @@ describe.skipIf(!hasServerDom)("server render on the server DOM", () => {
 		expect(typeof window).toBe("undefined");
 	});
 
-	it("Alert renders role=alert by default and the role passed otherwise", async () => {
-		expect(await serverRender(() => Alert([AlertTitle("Error")]))).toContain('role="alert"');
+	it("Alert renders no role by default and the role passed otherwise", async () => {
+		expect(await serverRender(() => Alert([AlertTitle("Note")]))).not.toContain("role=");
 		const html = await serverRender(() =>
 			Alert({ role: "status", "aria-live": "polite" }, [AlertDescription("Synced")]),
 		);

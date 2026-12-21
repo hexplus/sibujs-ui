@@ -74,6 +74,7 @@ export const LIB_META = {
 	types: "Shared component props and argument normalization.",
 	lifecycle: "Owner-scoped effects and deferred setup tied to element disposal.",
 	controlled: "Controlled/uncontrolled state binding for component props.",
+	flag: "Boolean props that also take a getter (disabled), read or bound reactively.",
 	aria: "Wires aria-labelledby / aria-describedby references by id.",
 	"form-control": "Pairs custom controls (checkbox, switch, radio) with hidden native inputs so forms see them.",
 	"item-labels": "Tracks the labels of list items (Select, Combobox) so the selected label stays live.",

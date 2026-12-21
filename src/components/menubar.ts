@@ -9,6 +9,7 @@ import {
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "../icons";
 import { bindControlled, bindGetterControlled } from "../lib/controlled";
 import { createDismissableLayer } from "../lib/dismissable-layer";
+import { type Flag, flagAttr, isOn } from "../lib/flag";
 import {
 	deferOwned,
 	inServerRender,
@@ -502,7 +503,8 @@ export function MenubarLabel(
 export interface MenubarItemProps extends BaseProps {
 	inset?: boolean;
 	variant?: "default" | "destructive";
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 	onSelect?: () => void;
 }
 
@@ -526,9 +528,9 @@ export function MenubarItem(
 		"data-slot": "menubar-item",
 		"data-inset": inset,
 		"data-variant": variant,
-		"data-disabled": disabled ? "" : undefined,
+		"data-disabled": flagAttr(disabled, ""),
 		role: "menuitem",
-		tabindex: disabled ? undefined : "0",
+		tabindex: flagAttr(disabled, undefined, "0"),
 		class: cnReactive(
 			"relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!",
 			className,
@@ -538,7 +540,7 @@ export function MenubarItem(
 		on: {
 			...on,
 			click: (ev: Event) => {
-				if (disabled) return;
+				if (isOn(disabled)) return;
 				onSelect?.();
 				// Close from root menu or portaled sub-content
 				const menuEl =
@@ -602,7 +604,8 @@ export interface MenubarCheckboxItemProps extends BaseProps {
 	/** Initial state when uncontrolled — the explicit form of a plain `checked`. */
 	defaultChecked?: boolean;
 	onCheckedChange?: (checked: boolean) => void;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function MenubarCheckboxItem(
@@ -628,8 +631,8 @@ export function MenubarCheckboxItem(
 			"data-slot": "menubar-checkbox-item",
 			role: "menuitemcheckbox",
 			"aria-checked": () => String(isChecked()),
-			"data-disabled": disabled ? "" : undefined,
-			tabindex: disabled ? undefined : "0",
+			"data-disabled": flagAttr(disabled, ""),
+			tabindex: flagAttr(disabled, undefined, "0"),
 			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-xs py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
@@ -637,7 +640,7 @@ export function MenubarCheckboxItem(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					if (isOn(disabled)) return;
 					const next = !isChecked();
 					if (!isControlled) setIsChecked(next);
 					onCheckedChange?.(next);
@@ -721,7 +724,8 @@ export function MenubarRadioGroup(
 
 export interface MenubarRadioItemProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function MenubarRadioItem(
@@ -741,8 +745,8 @@ export function MenubarRadioItem(
 		{
 			"data-slot": "menubar-radio-item",
 			role: "menuitemradio",
-			"data-disabled": disabled ? "" : undefined,
-			tabindex: disabled ? undefined : "0",
+			"data-disabled": flagAttr(disabled, ""),
+			tabindex: flagAttr(disabled, undefined, "0"),
 			class: cnReactive(
 				"relative flex cursor-default items-center gap-2 rounded-xs py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
@@ -750,7 +754,7 @@ export function MenubarRadioItem(
 			on: {
 				...on,
 				click: (ev: Event) => {
-					if (disabled) return;
+					if (isOn(disabled)) return;
 					const groupEl = el.closest("[data-slot=menubar-radio-group]");
 					if (groupEl)
 						(groupEl as ElementWithContext).__menubarRadioGroup?.setValue(

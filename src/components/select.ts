@@ -8,6 +8,7 @@ import {
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "../icons";
 import { bindControlled } from "../lib/controlled";
 import { createDismissableLayer } from "../lib/dismissable-layer";
+import { type Flag, flagAttr, followFlag, isOn } from "../lib/flag";
 import { attachValueBridge } from "../lib/form-control";
 import { createItemLabelRegistry } from "../lib/item-labels";
 import {
@@ -33,7 +34,11 @@ export interface SelectProps extends BaseProps {
 	value?: string | (() => string);
 	defaultValue?: string;
 	onValueChange?: (value: string) => void;
-	disabled?: boolean;
+	/**
+	 * Disables the trigger (no focus, no clicks). A boolean, or a getter the
+	 * Select follows reactively.
+	 */
+	disabled?: Flag;
 	/** Form field name. Submitted through a hidden native input. */
 	name?: string;
 	/** Enforced through a hidden native input, so `checkValidity()` works. */
@@ -66,7 +71,7 @@ export function Select(
 
 	const el = div({
 		"data-slot": "select",
-		"data-disabled": disabled ? "true" : undefined,
+		"data-disabled": flagAttr(disabled, "true"),
 		style: "position: relative; display: inline-block",
 		nodes,
 		...rest,
@@ -138,7 +143,11 @@ export function Select(
 		value,
 		isOpen,
 		/** Root `disabled`: the trigger takes it on as a real disabled button. */
-		disabled: !!disabled,
+		get disabled() {
+			return isOn(disabled);
+		},
+		/** The root `disabled` as given, for parts that follow a getter. */
+		disabledFlag: disabled,
 		selectedLabel,
 		/** Register an item's label content; returns the unregister handle. */
 		registerItem: (itemValue: string, label: HTMLElement) =>
@@ -160,7 +169,7 @@ export function Select(
 			setHighlightedIndex(-1);
 		},
 		toggle: () => {
-			if (disabled) return;
+			if (isOn(disabled)) return;
 			const next = !isOpen();
 			setIsOpen(next);
 			if (next) {
@@ -176,7 +185,7 @@ export function Select(
 			}
 		},
 		open: () => {
-			if (!disabled) setIsOpen(true);
+			if (!isOn(disabled)) setIsOpen(true);
 		},
 		close: () => {
 			setIsOpen(false);
@@ -314,11 +323,12 @@ export function SelectTrigger(
 
 		// A disabled Select disables its trigger: no focus, no clicks, and the
 		// `disabled:` / `data-[disabled]` styles apply.
-		if (ctx.disabled) {
-			// The content attribute, which the server DOM also implements.
-			el.setAttribute("disabled", "");
-			el.setAttribute("data-disabled", "");
-		}
+		// The content attribute, which the server DOM also implements.
+		if (ctx.disabledFlag)
+			followFlag(el, ctx.disabledFlag, (on) => {
+				el.toggleAttribute("disabled", on);
+				el.toggleAttribute("data-disabled", on);
+			});
 
 		ownedEffect(
 			el,
@@ -482,7 +492,8 @@ export function SelectLabel(
 
 export interface SelectItemProps extends BaseProps {
 	value: string;
-	disabled?: boolean;
+	/** A boolean, or a getter the item follows reactively. */
+	disabled?: Flag;
 }
 
 export function SelectItem(
@@ -511,7 +522,7 @@ export function SelectItem(
 		{
 			"data-slot": "select-item",
 			"data-value": itemValue,
-			"data-disabled": disabled ? "" : undefined,
+			"data-disabled": flagAttr(disabled, ""),
 			role: "option",
 			class: cnReactive(
 				"relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
@@ -524,7 +535,7 @@ export function SelectItem(
 
 	// Click to select
 	el.addEventListener("click", (ev: Event) => {
-		if (disabled) return;
+		if (isOn(disabled)) return;
 		const selectEl = el.closest("[data-slot=select]");
 		if (selectEl) (selectEl as ElementWithContext).__select?.select(itemValue);
 		(on as Record<string, (ev: Event) => void>)?.click?.(ev);

@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "compilerOptions": { "noEmit": true, "baseUrl": ".", "paths": { "sibujs": ["C:/Users/jfram/AppData/Local/Temp/claude/s/499298858518/scratchpad/sibu341/node_modules/sibujs"], "sibujs/*": ["C:/Users/jfram/AppData/Local/Temp/claude/s/499298858518/scratchpad/sibu341/node_modules/sibujs/*"] } } }
