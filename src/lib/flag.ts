@@ -16,13 +16,18 @@ export function isOn(flag: Flag | undefined): boolean {
  * (`undefined` leaves the attribute out). A getter flag gives a getter, which
  * the tag binds reactively; a plain one gives a plain value, so static markup
  * is unchanged.
+ *
+ * The getter answers `false` for "no attribute": SibuJS 3 writes a bound
+ * `undefined` as the text "undefined", while `false` removes the attribute in
+ * every supported release. Not for `aria-*` attributes, which SibuJS 5 writes
+ * as `"false"`.
  */
 export function flagAttr(
 	flag: Flag | undefined,
 	on: string | undefined,
 	off?: string,
-): string | undefined | (() => string | undefined) {
-	if (typeof flag === "function") return () => (flag() ? on : off);
+): string | undefined | (() => string | false) {
+	if (typeof flag === "function") return () => (flag() ? on : off) ?? false;
 	return flag ? on : off;
 }
 

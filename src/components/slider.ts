@@ -101,18 +101,34 @@ export function Slider(
 	 * thumb per entry. Its state is written by the positioning effect below, not
 	 * bound per thumb, so a removed thumb leaves no subscription behind.
 	 */
+	// A getter `disabled` is written on the thumbs by the positioning effect
+	// below, like the rest of their state, so a thumb removed when the values
+	// shrink keeps no binding behind.
+	const fixedDisabled = typeof disabled === "function" ? undefined : disabled;
+	const markThumb = (thumb: HTMLElement, on: boolean) => {
+		if (on) {
+			thumb.removeAttribute("tabindex");
+			thumb.setAttribute("aria-disabled", "true");
+			thumb.setAttribute("data-disabled", "");
+		} else {
+			thumb.setAttribute("tabindex", "0");
+			thumb.removeAttribute("aria-disabled");
+			thumb.removeAttribute("data-disabled");
+		}
+	};
+
 	const createThumb = (i: number): HTMLElement => {
 		const thumb = div({
 			"data-slot": "slider-thumb",
-			tabindex: flagAttr(disabled, undefined, "0"),
+			tabindex: flagAttr(fixedDisabled, undefined, "0"),
 			role: "slider",
 			"aria-valuemin": String(min),
 			"aria-valuemax": String(max),
 			"aria-orientation": orientation,
 			// A disabled slider says so to assistive tech (the thumb is the
 			// `role="slider"` element) and to `data-[disabled]` styles.
-			"aria-disabled": flagAttr(disabled, "true"),
-			"data-disabled": flagAttr(disabled, ""),
+			"aria-disabled": flagAttr(fixedDisabled, "true"),
+			"data-disabled": flagAttr(fixedDisabled, ""),
 			class:
 				"block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50",
 		}) as HTMLElement;
@@ -196,7 +212,9 @@ export function Slider(
 				range.style.height = `${end - start}%`;
 			}
 
+			const off = typeof disabled === "function" ? disabled() : undefined;
 			thumbs.forEach((thumb, i) => {
+				if (off !== undefined) markThumb(thumb, off);
 				const val = vals[i] ?? min;
 				const percent = percentOf(val);
 				thumb.setAttribute("aria-valuenow", String(val));
