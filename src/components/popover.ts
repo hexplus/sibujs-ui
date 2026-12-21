@@ -38,7 +38,7 @@ export function Popover(
 
 	const el = div({
 		"data-slot": "popover",
-		style: "position: relative; display: inline-block",
+		style: { position: "relative", display: "inline-block" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

@@ -302,7 +302,12 @@ export function ResizablePanel(
 	const el = div({
 		"data-slot": "resizable-panel",
 		class: cnReactive(className),
-		style: `flex-grow:${defaultSize};flex-shrink:1;flex-basis:0%;overflow:hidden`,
+		style: {
+			flexGrow: defaultSize,
+			flexShrink: 1,
+			flexBasis: "0%",
+			overflow: "hidden",
+		},
 		nodes,
 		...rest,
 	}) as HTMLElement;

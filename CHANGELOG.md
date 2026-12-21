@@ -6,6 +6,34 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `Calendar` takes `locale` (`"es"`, or a getter): the caption, the weekday
+  headers and the month names in one language, and the same text on the server
+  as in the browser. Before, the `"label"` caption followed the browser's
+  locale beside English weekdays, and a server render used the server's.
+  `weekdayLabels` and `monthLabels` win over it. Without `locale` nothing
+  changes.
+
+### Fixed
+
+- Icons with a getter prop (`class`, `aria-label`, `style`, `data-*`, ...)
+  never released it: the signal kept the icon, and the page it had been on, in
+  memory after `unmount()`, and went on writing to it. The bindings now end
+  with the icon.
+- Components rendered wrong under a Content-Security-Policy without
+  `'unsafe-inline'` for styles (`style-src 'self'`): closed dialogs, sheets and
+  drawers showed, popovers and menus lost their positioning context, and the
+  native inputs behind `Checkbox`, `Switch`, `RadioGroup` and `Select` appeared
+  next to them. Components now set their styles through CSSOM, which that policy
+  allows. A `style` passed to an icon, or passed as text to any component, also
+  needs a SibuJS release after 5.3.0.
+  - Still blocked by such a policy: the `<style>` element `ChartContainer`
+    renders for its colors, and inline styles in server-rendered HTML until the
+    page hydrates.
+
 ## [1.14.0] - 2026-12-20
 
 ### Upgrade notes

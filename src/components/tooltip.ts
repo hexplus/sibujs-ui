@@ -53,7 +53,7 @@ export function TooltipProvider(
 	const { delayDuration, nodes, ...rest } = props;
 	const el = div({
 		"data-slot": "tooltip-provider",
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -110,7 +110,7 @@ export function Tooltip(
 
 	const el = div({
 		"data-slot": "tooltip",
-		style: "position: relative; display: inline-block",
+		style: { position: "relative", display: "inline-block" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

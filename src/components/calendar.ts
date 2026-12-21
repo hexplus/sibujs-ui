@@ -86,15 +86,26 @@ export type CalendarProps = BaseProps & {
 	startYear?: number;
 	endYear?: number;
 	/**
-	 * Column headers, Sunday first. Defaults to `["Su", "Mo", "Tu", "We",
-	 * "Th", "Fr", "Sa"]`. A getter (translated names) stays reactive: the
-	 * headers change when it does. A missing entry falls back to the default.
+	 * Language of the caption, the weekday headers and the month names, as a
+	 * BCP 47 tag (`"es"`, `"pt-BR"`): one language in all three, and the same
+	 * text on the server as in the browser. Without it the names are English
+	 * and the `"label"` caption follows the locale of whoever renders it, so
+	 * the server's can differ from the browser's. `weekdayLabels` and
+	 * `monthLabels` win over it. A getter stays reactive.
+	 */
+	locale?: string | (() => string);
+	/**
+	 * Column headers, Sunday first. Defaults to the short names of `locale`,
+	 * or `["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]` without one. A getter
+	 * (translated names) stays reactive: the headers change when it does. A
+	 * missing entry falls back to the default.
 	 */
 	weekdayLabels?: string[] | (() => string[]);
 	/**
 	 * Month names in the `captionLayout: "dropdown"` month picker, January
-	 * first. Defaults to `["Jan", …, "Dec"]`. A getter stays reactive. (The
-	 * `"label"` caption is formatted by the browser's locale.)
+	 * first. Defaults to the short names of `locale`, or `["Jan", …, "Dec"]`
+	 * without one. A getter stays reactive. (The `"label"` caption is formatted
+	 * by `locale`, or by the browser's locale.)
 	 */
 	monthLabels?: string[] | (() => string[]);
 	/**
@@ -143,6 +154,7 @@ export function Calendar(
 		captionLayout = "label",
 		startYear = new Date().getFullYear() - 100,
 		endYear = new Date().getFullYear() + 10,
+		locale,
 		weekdayLabels,
 		monthLabels,
 		previousMonthLabel,
@@ -158,8 +170,32 @@ export function Calendar(
 		const given = typeof labels === "function" ? labels() : labels;
 		return defaults.map((d, i) => given?.[i] ?? d);
 	};
-	const readWeekdays = () => readLabels(weekdayLabels, WEEKDAYS);
-	const readMonths = () => readLabels(monthLabels, SHORT_MONTHS);
+	const readLocale = () => (typeof locale === "function" ? locale() : locale);
+	/**
+	 * Format in `locale`. The grid is Gregorian, so the names are too, also
+	 * where a locale defaults to another calendar (`fa-IR`, `th-TH`).
+	 */
+	const formatIn = (tag: string, options: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat(tag, { ...options, calendar: "gregory" });
+	const readWeekdays = () => {
+		const tag = readLocale();
+		if (!tag) return readLabels(weekdayLabels, WEEKDAYS);
+		const names = formatIn(tag, { weekday: "short" });
+		// January 1st, 2023 was a Sunday.
+		return readLabels(
+			weekdayLabels,
+			WEEKDAYS.map((_, i) => names.format(new Date(2023, 0, 1 + i))),
+		);
+	};
+	const readMonths = () => {
+		const tag = readLocale();
+		if (!tag) return readLabels(monthLabels, SHORT_MONTHS);
+		const names = formatIn(tag, { month: "short" });
+		return readLabels(
+			monthLabels,
+			SHORT_MONTHS.map((_, i) => names.format(new Date(2023, i, 1))),
+		);
+	};
 
 	/**
 	 * `selected` as a getter is controlled: the Calendar renders what it
@@ -214,7 +250,7 @@ export function Calendar(
 		const listEl = div({
 			class:
 				"absolute left-0 top-full z-50 mt-1 max-h-48 min-w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-			style: "display: none",
+			style: { display: "none" },
 		}) as HTMLElement;
 
 		let isOpen = false;
@@ -445,11 +481,13 @@ export function Calendar(
 				const label = captionElements[i].querySelector(
 					"[data-slot=calendar-caption-label]",
 				) as HTMLElement;
-				if (label)
-					label.textContent = date.toLocaleString("default", {
-						month: "long",
-						year: "numeric",
-					});
+				if (label) {
+					const tag = readLocale();
+					const options = { month: "long", year: "numeric" } as const;
+					label.textContent = tag
+						? formatIn(tag, options).format(date)
+						: date.toLocaleString("default", options);
+				}
 			}
 		}
 	}
@@ -496,8 +534,13 @@ export function Calendar(
 					{
 						class:
 							"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
-						style:
-							"display: flex; align-items: center; justify-content: center; width: var(--cell-size); height: var(--cell-size)",
+						style: {
+							display: "flex",
+							alignItems: "center",
+							justifyContent: "center",
+							width: "var(--cell-size)",
+							height: "var(--cell-size)",
+						},
 					},
 					wd,
 				) as HTMLElement,
@@ -837,6 +880,7 @@ export function Calendar(
 	// The names are written in place and the day grids are not rebuilt, so a
 	// focused day (or caption dropdown) keeps focus, and nothing else changes.
 	if (
+		typeof locale === "function" ||
 		typeof weekdayLabels === "function" ||
 		typeof monthLabels === "function"
 	) {
@@ -858,9 +902,10 @@ export function Calendar(
 					items.forEach((item, i) => {
 						item.label = months[i];
 					});
-				// Only the month names depend on the labels: the year dropdown
-				// and the `"label"` caption (formatted by the browser's locale)
-				// are left alone.
+				// A `"label"` caption follows only `locale`. In a dropdown caption
+				// only the month names change, never the years.
+				if (typeof locale === "function" && captionLayout === "label")
+					updateCaptions();
 				for (const captionEl of captionElements)
 					(
 						captionEl as ElementWithCalendarDropdowns
