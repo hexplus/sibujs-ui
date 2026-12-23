@@ -1,6 +1,5 @@
 // Every component that sets inline styles, under `style-src 'self'`: the
-// browser reports no violation and the styles apply. Not covered, because the
-// policy still blocks it: the <style> element ChartContainer renders.
+// browser reports no violation and the styles apply.
 import { expect, test } from "@playwright/test";
 import { openPage } from "./page";
 
@@ -120,6 +119,8 @@ test("components set their styles without a violation", async ({ page }) => {
 				]),
 			sidebar: () => u.SidebarProvider([u.Sidebar("x")]),
 			toaster: () => u.Toaster(),
+			chart: () =>
+				u.ChartContainer({ config: { a: { theme: { light: "red", dark: "blue" } } } }, "x"),
 			direction: () => u.DirectionProvider({ dir: "ltr" }, "x"),
 		};
 		const failed: Record<string, string[]> = {};
