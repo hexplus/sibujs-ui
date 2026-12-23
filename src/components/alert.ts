@@ -12,13 +12,14 @@ export const alertVariants = cva(
 	{
 		variants: {
 			variant: {
-				default: "bg-card text-card-foreground",
+				default:
+					"bg-card text-card-foreground [--alert-description:var(--muted-foreground)]",
 				destructive:
-					"bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+					"bg-card text-destructive [--alert-description:color-mix(in_oklab,var(--destructive)_90%,transparent)] [&>svg]:text-current",
 				success:
-					"bg-card text-success *:data-[slot=alert-description]:text-success/90 [&>svg]:text-current",
+					"bg-card text-success [--alert-description:color-mix(in_oklab,var(--success)_90%,transparent)] [&>svg]:text-current",
 				warning:
-					"bg-card text-warning *:data-[slot=alert-description]:text-warning/90 [&>svg]:text-current",
+					"bg-card text-warning [--alert-description:color-mix(in_oklab,var(--warning)_90%,transparent)] [&>svg]:text-current",
 			},
 		},
 		defaultVariants: {
@@ -106,6 +107,10 @@ export function AlertTitle(
 	}) as HTMLElement;
 }
 
+/**
+ * The message of an {@link Alert}, in the color of its variant. A text color in
+ * `class` replaces that color.
+ */
 export function AlertDescription(
 	first?: BaseProps | NodeChildren,
 	second?: NodeChildren,
@@ -116,7 +121,7 @@ export function AlertDescription(
 	return div({
 		"data-slot": "alert-description",
 		class: cnReactive(
-			"col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
+			"col-start-2 grid justify-items-start gap-1 text-sm text-[color:var(--alert-description,var(--muted-foreground))] [&_p]:leading-relaxed",
 			className,
 		),
 		nodes,

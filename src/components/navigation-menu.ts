@@ -211,7 +211,7 @@ export function NavigationMenuContent(
 
 	const content = div({
 		"data-slot": "navigation-menu-content",
-		style: "display: none",
+		style: { display: "none" },
 		class: cnReactive(
 			"absolute top-full left-0 z-50 mt-1.5 w-auto overflow-hidden rounded-md border bg-popover p-2 pr-2.5 text-popover-foreground shadow data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
 			className,

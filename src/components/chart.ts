@@ -1,5 +1,5 @@
 import { createId, dispose, div, type NodeChildren, span } from "sibujs";
-import { deferOwned, inServerRender } from "../lib/lifecycle";
+import { deferOwned } from "../lib/lifecycle";
 import { cn, cnReactive } from "../lib/utils";
 import {
 	type BaseProps,
@@ -28,54 +28,98 @@ export interface ChartContainerProps extends BaseProps {
 	config: ChartConfig;
 }
 
+/**
+ * The `--color-<key>` custom properties of a config, for an inline style.
+ *
+ * A nonempty `theme.light` wins over `color` in light mode, and a nonempty
+ * `theme.dark` over both in dark mode. An inline style cannot ask for the mode,
+ * so an entry that differs holds both values, and the container's class
+ * ({@link THEME_SWITCH}) decides which one the browser uses.
+ */
+function chartColors(config: ChartConfig): Record<string, string> {
+	const colors: Record<string, string> = {};
+	for (const [key, { color, theme }] of Object.entries(config)) {
+		const light = theme?.light || color;
+		const dark = theme?.dark || light;
+		if (!dark) continue;
+		colors[`--color-${key}`] =
+			light === dark
+				? dark
+				: `${light ? `var(--chart-light,${light})` : "var(--chart-light)"} var(--chart-dark,${dark})`;
+	}
+	return colors;
+}
+
+/**
+ * Makes `var(--chart-light,X) var(--chart-dark,Y)` resolve to X in light mode
+ * and to Y in dark mode. `initial` leaves a property unset, so its fallback
+ * applies; `var(--chart-none,)` is an empty value, so nothing is left of it.
+ */
+const THEME_SWITCH =
+	"[--chart-light:initial] [--chart-dark:var(--chart-none,)] dark:[--chart-light:var(--chart-none,)] dark:[--chart-dark:initial]";
+
+type StyleValue = string | Record<string, unknown> | null | undefined;
+
+/** The colors and the user's `style`, which comes last and so wins. */
+function withColors(
+	colors: Record<string, string>,
+	style: StyleValue,
+): string | Record<string, unknown> {
+	if (typeof style !== "string") return { ...colors, ...style };
+	const text = Object.entries(colors).map(
+		([name, value]) => `${name}: ${value}`,
+	);
+	return [...text, style].join("; ");
+}
+
+/**
+ * The box a chart is drawn in. Sets `--color-<key>` for every `config` entry
+ * and follows the `dark` class, for the chart library to use:
+ * `fill: "var(--color-desktop)"`.
+ *
+ * The colors are inline custom properties, so they apply under a
+ * Content-Security-Policy that blocks `<style>` elements.
+ */
 export function ChartContainer(
 	first?: ChartContainerProps | NodeChildren,
 	second?: NodeChildren,
 ): HTMLElement {
 	const props = normalizeArgs<ChartContainerProps>(first, second);
-	const { class: className, config, nodes, ...rest } = props;
+	const { class: className, config, nodes, style, ...rest } = props;
 
-	const chartId = createId("chart");
-
-	// Inject ChartStyle as first child (like shadcn)
-	const styleEl = ChartStyle({ id: chartId, config });
-	const childNodes = [
-		styleEl as Node,
-		...((Array.isArray(nodes)
-			? nodes
-			: nodes != null
-				? [nodes]
-				: []) as Node[]),
-	];
+	const colors = chartColors(config);
 
 	const el = div(
 		{
 			"data-slot": "chart",
-			"data-chart": chartId,
+			"data-chart": createId("chart"),
 			class: cnReactive(
+				THEME_SWITCH,
 				"flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
 				className,
 			),
+			// A getter returning text replaces the whole style each time it runs,
+			// so the colors are part of what it returns.
+			style:
+				typeof style === "function"
+					? ((() =>
+							withColors(
+								colors,
+								(style as () => StyleValue)(),
+							)) as BaseProps["style"])
+					: style,
 			...rest,
 		},
-		childNodes,
+		nodes,
 	) as HTMLElement;
+
+	// Written here rather than through the `style` prop: SibuJS 3 changes the
+	// case of a custom property there (`--color-newUsers`). The user's own win.
+	for (const [name, value] of Object.entries(colors))
+		if (!el.style.getPropertyValue(name)) el.style.setProperty(name, value);
 
 	// A ChartTooltipContent rendered inside the container reads its config here.
 	(el as ElementWithContext).__chartConfig = config;
-
-	// A server render never emits the <style> element ChartStyle builds, so
-	// the server markup carries the light colors inline instead; the browser
-	// uses the stylesheet (with its dark-mode rules) once it takes over. The
-	// color is the one that stylesheet resolves: it writes `color` first and a
-	// nonempty `theme.light` after it under the same selector, so a nonempty
-	// `theme.light` wins — hence `||`, not `??`.
-	if (inServerRender()) {
-		for (const [key, value] of Object.entries(config)) {
-			const color = value.theme?.light || value.color;
-			if (color) el.style.setProperty(`--color-${key}`, color);
-		}
-	}
 
 	return el;
 }
@@ -380,6 +424,12 @@ export interface ChartStyleProps {
 	config: ChartConfig;
 }
 
+/**
+ * A `<style>` element with the `--color-<key>` rules of a config, for a
+ * container of your own with `data-chart="<id>"`. {@link ChartContainer} does
+ * not need it. A Content-Security-Policy without `'unsafe-inline'` for styles
+ * blocks the element.
+ */
 export function ChartStyle(props: ChartStyleProps): HTMLElement {
 	const { id, config } = props;
 

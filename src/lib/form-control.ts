@@ -41,8 +41,31 @@ import {
  */
 
 /** Inline styles that hide the input without removing it from layout/validation. */
-const VISUALLY_HIDDEN =
-	"position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none;";
+const VISUALLY_HIDDEN = {
+	position: "absolute",
+	width: "1px",
+	height: "1px",
+	padding: "0",
+	margin: "-1px",
+	overflow: "hidden",
+	clip: "rect(0,0,0,0)",
+	whiteSpace: "nowrap",
+	border: "0",
+	opacity: "0",
+	pointerEvents: "none",
+};
+
+/**
+ * Hide `input` visually. The inline styles win over any utility or global
+ * `input` rule; they are set through CSSOM because a strict `style-src` blocks
+ * a `style` attribute. That policy also blocks them in server markup, where
+ * the classes hide the input until the browser takes over. (Not `sr-only`: that
+ * marks text for screen readers, and the input is hidden from them.)
+ */
+function hideVisually(input: HTMLInputElement): void {
+	input.setAttribute("class", "pointer-events-none absolute size-px opacity-0");
+	Object.assign(input.style, VISUALLY_HIDDEN);
+}
 
 function createBridgeInput(type: "checkbox" | "radio"): HTMLInputElement {
 	const input = document.createElement("input");
@@ -50,7 +73,7 @@ function createBridgeInput(type: "checkbox" | "radio"): HTMLInputElement {
 	input.setAttribute("data-slot", `${type}-form-bridge`);
 	input.setAttribute("aria-hidden", "true");
 	input.tabIndex = -1;
-	input.setAttribute("style", VISUALLY_HIDDEN);
+	hideVisually(input);
 	return input;
 }
 
@@ -156,7 +179,7 @@ export function attachGroupValidityBridge(
 	input.setAttribute("data-slot", "radio-group-validity-bridge");
 	input.setAttribute("aria-hidden", "true");
 	input.tabIndex = -1;
-	input.setAttribute("style", VISUALLY_HIDDEN);
+	hideVisually(input);
 
 	/**
 	 * Recompute validity from the group's *current* state.
@@ -250,7 +273,7 @@ export function attachValueBridge(
 	input.setAttribute("aria-hidden", "true");
 	input.setAttribute("autocomplete", "off");
 	input.tabIndex = -1;
-	input.setAttribute("style", VISUALLY_HIDDEN);
+	hideVisually(input);
 	if (opts.name) input.name = opts.name;
 	if (opts.required) input.setAttribute("required", "");
 	if (opts.disabled)

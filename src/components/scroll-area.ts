@@ -35,7 +35,7 @@ export function ScrollArea(
 		// differed between the server and the browser.
 		class:
 			"size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-1 [&::-webkit-scrollbar]:hidden",
-		style: "overflow:scroll;scrollbar-width:none",
+		style: { overflow: "scroll", scrollbarWidth: "none" },
 		nodes,
 	}) as HTMLElement;
 
@@ -43,7 +43,7 @@ export function ScrollArea(
 	const vThumb = div({
 		"data-slot": "scroll-area-thumb",
 		class: "rounded-full bg-border",
-		style: "position:absolute;right:0;width:100%",
+		style: { position: "absolute", right: "0", width: "100%" },
 	}) as HTMLElement;
 
 	const vBar = div(
@@ -52,7 +52,7 @@ export function ScrollArea(
 			"data-orientation": "vertical",
 			class:
 				"touch-none select-none transition-colors absolute top-0 right-0 h-full w-2.5 border-l border-l-transparent p-px",
-			style: "opacity:0;transition:opacity 200ms",
+			style: { opacity: "0", transition: "opacity 200ms" },
 		},
 		[vThumb],
 	) as HTMLElement;
@@ -61,7 +61,7 @@ export function ScrollArea(
 	const hThumb = div({
 		"data-slot": "scroll-area-thumb",
 		class: "rounded-full bg-border",
-		style: "position:absolute;bottom:0;height:100%",
+		style: { position: "absolute", bottom: "0", height: "100%" },
 	}) as HTMLElement;
 
 	const hBar = div(
@@ -70,7 +70,7 @@ export function ScrollArea(
 			"data-orientation": "horizontal",
 			class:
 				"touch-none select-none transition-colors absolute bottom-0 left-0 w-full h-2.5 border-t border-t-transparent p-px",
-			style: "opacity:0;transition:opacity 200ms",
+			style: { opacity: "0", transition: "opacity 200ms" },
 		},
 		[hThumb],
 	) as HTMLElement;

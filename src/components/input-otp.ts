@@ -105,7 +105,7 @@ export function InputOTP(
 				"group/input-otp relative flex items-center gap-2 has-disabled:opacity-50",
 				className,
 			),
-			style: "position: relative",
+			style: { position: "relative" },
 			...rest,
 		},
 		[
@@ -196,7 +196,7 @@ export function InputOTPSlot(
 			"data-slot": "input-otp-caret",
 			class:
 				"pointer-events-none absolute inset-0 flex items-center justify-center",
-			style: "display: none",
+			style: { display: "none" },
 		},
 		[
 			div({

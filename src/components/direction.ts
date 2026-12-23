@@ -16,7 +16,7 @@ export function DirectionProvider(
 	return div({
 		"data-slot": "direction-provider",
 		dir: resolvedDir,
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
