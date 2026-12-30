@@ -100,10 +100,10 @@ describe("success and warning variants", () => {
 		const success = Alert({ variant: "success" }, [AlertTitle("Saved")]);
 		const warning = Alert({ variant: "warning" }, [AlertTitle("Careful")]);
 		expect(classesOf(success)).toEqual(
-			expect.arrayContaining(["bg-card", "text-success", "*:data-[slot=alert-description]:text-success/90"]),
+			expect.arrayContaining(["bg-card", "text-success", "[--alert-description:color-mix(in_oklab,var(--success)_90%,transparent)]"]),
 		);
 		expect(classesOf(warning)).toEqual(
-			expect.arrayContaining(["bg-card", "text-warning", "*:data-[slot=alert-description]:text-warning/90"]),
+			expect.arrayContaining(["bg-card", "text-warning", "[--alert-description:color-mix(in_oklab,var(--warning)_90%,transparent)]"]),
 		);
 		// The variant sets no role.
 		expect(success.hasAttribute("role")).toBe(false);

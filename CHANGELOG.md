@@ -38,9 +38,22 @@ This project follows [Semantic Versioning](https://semver.org/).
   next to them. Components now set their styles through CSSOM, which that policy
   allows. A `style` passed to an icon, or passed as text to any component, also
   needs a SibuJS release after 5.3.0.
-  - Still blocked by such a policy: the `<style>` element `ChartContainer`
-    renders for its colors, and inline styles in server-rendered HTML until the
+  - `ChartContainer` no longer renders a `<style>` element, which that policy
+    blocks too: its `--color-<key>` properties are inline on the container,
+    light and dark values both, in server markup as well. A `style` of your own
+    still wins. A rule in your stylesheet that sets one of them now needs
+    `!important`.
+  - `ChartStyle`, for a container of your own, is still a `<style>` element
+    and still blocked, as are inline styles in server-rendered HTML until the
     page hydrates.
+- `Table`: a table too wide for its box could not be scrolled with the
+  keyboard. The box is now a tab stop while it scrolls, and a region with the
+  table's name when the table has one (`aria-label`, `aria-labelledby` or a
+  `TableCaption`). A box whose `overflow-x` your CSS sets to `visible` is left
+  alone.
+- `AlertDescription`: a text color in `class` had no effect inside a
+  destructive, success or warning `Alert`. It now replaces the variant's color.
+  Without one the colors are as before.
 
 ## [1.14.0] - 2026-12-20
 

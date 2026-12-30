@@ -222,24 +222,23 @@ describe.skipIf(!hasServerDom)("server markup carries component state", () => {
 		expect(html).not.toContain("data-scope-id");
 	});
 
-	// The inline color must be the one ChartStyle's stylesheet resolves in the
-	// browser for the light theme, or the chart changes color on takeover. The
-	// stylesheet writes `color` first and a nonempty `theme.light` after it,
-	// under the same selector, so `theme.light` wins and an empty one does not.
+	// The server sends the inline colors the browser keeps, both modes included.
+	// A nonempty `theme.light` wins over `color`; an empty one does not. What the
+	// pair resolves to in each mode is checked in tests-browser.
 	it.each([
 		{ name: "base color only", entry: { color: "#2563eb" }, expected: "#2563eb" },
-		{ name: "theme only", entry: { theme: { light: "#16a34a", dark: "#123456" } }, expected: "#16a34a" },
+		{ name: "theme only", entry: { theme: { light: "#16a34a", dark: "#123456" } }, expected: "var(--chart-light,#16a34a) var(--chart-dark,#123456)" },
 		{
 			name: "theme.light overrides the base color",
 			entry: { color: "#000000", theme: { light: "#ffffff", dark: "#123456" } },
-			expected: "#ffffff",
+			expected: "var(--chart-light,#ffffff) var(--chart-dark,#123456)",
 		},
 		{
 			name: "an empty theme.light falls back to the base color",
 			entry: { color: "#000000", theme: { light: "", dark: "#123456" } },
-			expected: "#000000",
+			expected: "var(--chart-light,#000000) var(--chart-dark,#123456)",
 		},
-	])("ChartContainer carries its light color inline, as its stylesheet resolves it: $name", async ({
+	])("ChartContainer carries its colors inline: $name", async ({
 		entry,
 		expected,
 	}) => {
