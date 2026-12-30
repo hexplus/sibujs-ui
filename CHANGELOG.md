@@ -37,7 +37,7 @@ This project follows [Semantic Versioning](https://semver.org/).
   native inputs behind `Checkbox`, `Switch`, `RadioGroup` and `Select` appeared
   next to them. Components now set their styles through CSSOM, which that policy
   allows. A `style` passed to an icon, or passed as text to any component, also
-  needs a SibuJS release after 5.3.0.
+  needs SibuJS 5.3.1 or later.
   - `ChartContainer` no longer renders a `<style>` element, which that policy
     blocks too: its `--color-<key>` properties are inline on the container,
     light and dark values both, in server markup as well. A `style` of your own
