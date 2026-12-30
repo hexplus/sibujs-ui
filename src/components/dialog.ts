@@ -73,7 +73,7 @@ export function Dialog(
 	const el = div({
 		"data-slot": "dialog",
 		"data-state": () => (isOpen() ? "open" : "closed"),
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		onElement: (el: HTMLElement) => {
 			(el as ElementWithContext).__dialog = dialogApi;
@@ -229,7 +229,7 @@ export function DialogContent(
 	const portal = div(
 		{
 			"data-slot": "dialog-portal",
-			style: "display: none",
+			style: { display: "none" },
 		},
 		[overlay, content],
 	) as HTMLElement;
@@ -241,7 +241,7 @@ export function DialogContent(
 	const anchor = div(
 		{
 			"data-slot": "dialog-anchor",
-			style: "display: contents",
+			style: { display: "contents" },
 		},
 		[portal],
 	) as HTMLElement;

@@ -292,7 +292,7 @@ export function CommandEmpty(
 	const el = div({
 		"data-slot": "command-empty",
 		class: cnReactive("py-6 text-center text-sm", className),
-		style: "display: none",
+		style: { display: "none" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

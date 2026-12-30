@@ -49,7 +49,7 @@ export function Sheet(
 	const el = div({
 		"data-slot": "sheet",
 		"data-state": () => (isOpen() ? "open" : "closed"),
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -206,7 +206,7 @@ export function SheetContent(
 	const container = div(
 		{
 			"data-slot": "sheet-portal",
-			style: "display: none",
+			style: { display: "none" },
 		},
 		[overlay, content],
 	) as HTMLElement;

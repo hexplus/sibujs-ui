@@ -226,7 +226,7 @@ export function MenubarMenu(
 
 	const el = div({
 		"data-slot": "menubar-menu",
-		style: "position: relative",
+		style: { position: "relative" },
 		"data-state": () => (isOpen() ? "open" : "closed"),
 		nodes,
 		...rest,
@@ -811,7 +811,7 @@ export function MenubarSub(
 
 	const el = div({
 		"data-slot": "menubar-sub",
-		style: "position: relative",
+		style: { position: "relative" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

@@ -33,7 +33,7 @@ export function ContextMenu(
 
 	const el = div({
 		"data-slot": "context-menu",
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -488,7 +488,7 @@ export function ContextMenuSub(
 
 	const el = div({
 		"data-slot": "context-menu-sub",
-		style: "position: relative",
+		style: { position: "relative" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

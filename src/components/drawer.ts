@@ -45,7 +45,7 @@ export function Drawer(
 		"data-slot": "drawer",
 		"data-state": () => (isOpen() ? "open" : "closed"),
 		"data-direction": direction,
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		...rest,
 	}) as HTMLElement;
@@ -166,7 +166,7 @@ export function DrawerContent(
 	const container = div(
 		{
 			"data-slot": "drawer-portal",
-			style: "display: none",
+			style: { display: "none" },
 		},
 		[overlay, content],
 	) as HTMLElement;

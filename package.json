@@ -70,6 +70,8 @@
     "typecheck:tests": "tsc -p tsconfig.test.json",
     "format": "biome format --write src/",
     "test": "vitest",
+    "test:browser": "npm run build && playwright test",
+    "test:browser:install": "playwright install chromium firefox webkit",
     "prepublishOnly": "npm run build",
     "hooks:install": "node scripts/hooks/install.mjs",
     "prepare": "node scripts/hooks/install.mjs"
@@ -84,6 +86,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.7",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/cli": "^4.3.3",
     "@types/node": "^25.5.0",
     "esbuild": "^0.28.2",

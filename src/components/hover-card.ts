@@ -56,7 +56,7 @@ export function HoverCard(
 
 	const el = div({
 		"data-slot": "hover-card",
-		style: "position: relative; display: inline-block",
+		style: { position: "relative", display: "inline-block" },
 		nodes,
 		...rest,
 	}) as HTMLElement;

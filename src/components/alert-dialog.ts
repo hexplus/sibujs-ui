@@ -62,7 +62,7 @@ export function AlertDialog(
 	const el = div({
 		"data-slot": "alert-dialog",
 		"data-state": () => (isOpen() ? "open" : "closed"),
-		style: "display: contents",
+		style: { display: "contents" },
 		nodes,
 		onElement: (el: HTMLElement) => {
 			(el as ElementWithContext).__alertDialog = alertDialogApi;
@@ -153,7 +153,7 @@ export function AlertDialogContent(
 	const container = div(
 		{
 			"data-slot": "alert-dialog-portal",
-			style: "display: none",
+			style: { display: "none" },
 		},
 		[overlay, content],
 	) as HTMLElement;
